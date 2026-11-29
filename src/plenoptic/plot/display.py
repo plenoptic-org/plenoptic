@@ -880,7 +880,7 @@ def animshow(
 
     .. image:: noisy_einstein.gif
 
-    Most of the other arguments behave the same as :func:`plenoptic.plot.imshow`,
+    Most of the other arguments behave the same as :func:`~plenoptic.plot.imshow`,
     see that docstring for examples.
     """
     if not isinstance(video, list):
@@ -1086,14 +1086,14 @@ def pyrshow(
         ... )
         >>> coeffs = spyr(einstein)
         >>> po.plot.pyrshow(coeffs, vrange="auto1pyr")
-        <PyrFigure size ... with 11 Axes>
+        <PyrFigure size ... with 12 Axes>
 
     Note that here we are using vrange ``"auto1pyr"``, which computes the
     vmin/vmax independently for each scale but uses the same vrange across
     orientations. The highpass and low pass residual's vranges are computed
     independently.
 
-    Note that plotting with ``'vrange = autoNrow'`` and ``'show_residuals=False'``
+    Note that plotting with ``vrange = autoNrow`` and ``show_residuals=False``
     gives the same result as ``"autoNpyr"`` just without the residuals:
 
     .. plot::
@@ -1121,7 +1121,7 @@ def pyrshow(
         ... )
         >>> coeffs = spyr(einstein)
         >>> po.plot.pyrshow(coeffs)
-        <PyrFigure size ... with 20 Axes>
+        <PyrFigure size ... with 24 Axes>
 
     Note that the images alternate between real and imaginary parts.
 
@@ -1137,17 +1137,10 @@ def pyrshow(
         ... )
         >>> coeffs = spyr(einstein)
         >>> po.plot.pyrshow(coeffs, vrange="auto1colcomplex", show_residuals=False)
-        <PyrFigure size ... with 20 Axes>
+        <PyrFigure size ... with 18 Axes>
 
     Note that to use ``"autoNcolcomplex"`` you must set ``show_residuals=False``.
     You can the plot the residuals separately using ``"imshow"``:
-
-    .. plot::
-       :context: close-figs
-
-        >>> residuals = [coeffs["residual_highpass"], coeffs["residual_lowpass"]]
-        >>> po.plot.imshow(residuals)
-        <PyrFigure size ... with 2 Axes>
     """
     pyr_coeffvis = {}
     for k, v in pyr_coeffs.items():
