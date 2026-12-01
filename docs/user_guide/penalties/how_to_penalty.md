@@ -48,7 +48,7 @@ It is likely that we can find images that have minimal values for both the metam
 
 In this notebook, we'll show how to change this penalty to restrict the metamer's pixel values to different ranges. We will cover three distinct points in this notebook, all of which are important to understand when using custom penalty functions:
 - [Basic requirements and usage](penalty-basics): a penalty function must be a differentiable callable that accepts a single tensor and returns a single scalar, and is specified using the {attr}`~plenoptic.Metamer.penalty_function` argument at initialization.
-- [Designing a well-behaved penalty function](penalty-well-behaved): a penalty function should have a finite minimum value which corresponds to the behavior you wish to encourage. This section additionally demonstrates how to combine multiple penalty functions with addition.
+- [Designing a well-behaved penalty function](penalty-well-behaved): a penalty function should have a finite minimum value which corresponds to the behavior you wish to encourage. This section additionally demonstrates how to combine multiple penalty functions.
 - [Selecting the proper {attr}`~plenoptic.Metamer.penalty_lambda` value](penalty-lambda): if the value is too small, the penalty will have no effect on metamer synthesis, whereas if it is too large, the penalty will dominate the objective function and the resulting image will not be a model metamer.
 
 :::{admonition} What other penalties can I use?
