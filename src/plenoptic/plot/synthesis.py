@@ -293,8 +293,7 @@ def synthesis_loss(
                 kwargs["label"] = synthesis_object.penalty_function.names
             ax_.plot(loss, **kwargs)
             y = progress[name]
-            x = [progress["iteration"]] * y.numel()
-            ax_.scatter(x, to_numpy(y), c="r")
+            ax_.scatter([progress["iteration"]] * y.numel(), to_numpy(y), c="r")
             ax_.set(
                 xlabel="Synthesis iteration", ylabel=name.capitalize().replace("_", " ")
             )
