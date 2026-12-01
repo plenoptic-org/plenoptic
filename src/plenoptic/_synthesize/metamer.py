@@ -1306,7 +1306,8 @@ class Metamer(_OptimizedSynthesis):
     def __repr__(self) -> str:
         # numpydoc ignore=GL08
         return super()._repr_format(
-            ["image", "model", "loss_function", "penalty_function", "penalty_lambda"]
+            ["image", "model", "loss_function", "penalty_function", "penalty_lambda"],
+            ["penalty_lambda"],
         )
 
     @property
@@ -2257,7 +2258,8 @@ class MetamerCTF(Metamer):
                 "penalty_function",
                 "penalty_lambda",
                 "coarse_to_fine",
-            ]
+            ],
+            ["penalty_lambda"],
         )
 
     @property

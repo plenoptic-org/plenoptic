@@ -1296,7 +1296,8 @@ class MADCompetition(_OptimizedSynthesis):
                 "metric_tradeoff_lambda",
                 "penalty_function",
                 "penalty_lambda",
-            ]
+            ],
+            ["penalty_lambda"],
         )
 
     @property

@@ -665,7 +665,7 @@ class _Synthesis(abc.ABC):
                 elif attr is not None:
                     setattr(self, k, move(attr, k))
 
-    def _repr_format(self, attrs: list[str]) -> str:
+    def _repr_format(self, attrs: list[str], explicit_tensors: list[str] = []) -> str:
         """
         Help format __repr__ output.
 
@@ -679,6 +679,10 @@ class _Synthesis(abc.ABC):
         ----------
         attrs
             Attributes to display.
+        explicit_tensors
+            For tensor attributes, we only show their shape and dtype. For any attribute
+            whose name is in this list, we instead show their values. Intended for
+            ``penalty_lambda``.
 
         Returns
         -------
@@ -689,7 +693,7 @@ class _Synthesis(abc.ABC):
         tab = "  "
         for name in attrs:
             val = eval(f"self.{name}")
-            if isinstance(val, torch.Tensor):
+            if isinstance(val, torch.Tensor) and name not in explicit_tensors:
                 repr_str += f"{tab}{name} = {val.shape} ({val.dtype}),\n"
             else:
                 try:
