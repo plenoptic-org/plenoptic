@@ -13,6 +13,7 @@ from collections.abc import Callable
 import torch
 from torch import Tensor
 
+from . import regularize
 from .loss import set_seed
 
 __all__ = [
@@ -533,6 +534,8 @@ def validate_penalty(
         image_shape = (1, 1, 16, 16)
     if penalty_lambda is None:
         penalty_lambda = torch.as_tensor(1)
+    else:
+        penalty_lambda = torch.as_tensor(penalty_lambda)
     # avoiding calling torch.rand, because that offsets the seed, breaking
     # reproducibility
     test_img = torch.ones(
@@ -540,12 +543,16 @@ def validate_penalty(
     )
     # give it some variation in values
     test_img[..., ::2] = 0
+    if not isinstance(penalty_function, regularize.Penalties):
+        penalty_function = regularize.Penalties(penalty_function)
     try:
         penalty = penalty_function(test_img)
     except TypeError:
         raise TypeError(
             "penalty_function should be callable and accept a tensor as input"
         )
+    except ValueError:
+        raise ValueError("Each penalty_function must return a single scalar value!")
     try:
         if penalty.requires_grad:
             raise ValueError(
@@ -560,11 +567,25 @@ def validate_penalty(
             "penalty_function does not return a torch.Tensor object -- are you sure"
             " all computations are performed using torch?"
         )
-    if penalty.numel() != penalty_lambda.numel():
+    if penalty.numel() != len(penalty_function):
         raise ValueError(
-            "penalty_function should return a scalar value per penalty_lambda but"
-            f" output had shape {penalty.shape} and penalty_lambda has shape "
-            f"{penalty_lambda.shape}"
+            "Each penalty_function should return a single scalar value but"
+            f" output had {penalty.numel()} elements and consists of "
+            f"{len(penalty_function)=} functions!"
+        )
+    if penalty.numel() == 1 and penalty_lambda.numel() > 1:
+        raise ValueError(
+            f"Got 1 penalty_function and {penalty_lambda.numel()} "
+            "penalty_lambdas! Must have either one lambda per function or "
+            "one lambda (for all functions)."
+        )
+    try:
+        penalty_lambda * penalty
+    except RuntimeError:
+        raise ValueError(
+            "Must have either one penalty_lambda per function or one "
+            f"lambda (for all functions), but got {len(penalty_function)} "
+            f"functions and {penalty_lambda.numel()} lambdas!"
         )
     test_img.requires_grad_()
     try:

@@ -218,6 +218,12 @@ class Penalties(torch.nn.Module):
             The penalty value(s), as a 1d tensor with one value per
             penalty function.
 
+        Raises
+        ------
+        ValueError
+            If unable to stack together returned values from component penalty
+            functions, which generally means that they are not returning scalars.
+
         Examples
         --------
         >>> import plenoptic as po
@@ -239,7 +245,12 @@ class Penalties(torch.nn.Module):
         >>> penalties(img)
         tensor([3.7770e+04, 1.2359e+00])
         """  # numpydoc ignore=ES01
-        return torch.stack([p(x) for p in self.penalty_functions])
+        try:
+            return torch.stack([p(x) for p in self.penalty_functions])
+        except RuntimeError as e:
+            if "stack expects each tensor to be equal size" in e.args[0]:
+                msg = "Each component of Penalties must return a scalar!"
+                raise ValueError(msg) from e
 
     def __repr__(self) -> str:  # noqa: D105
         # numpydoc ignore=GL08
@@ -249,3 +260,7 @@ class Penalties(torch.nn.Module):
             repr_str += f"{tab}{i}: {name},\n"
         repr_str += "]"
         return repr_str
+
+    def __len__(self) -> int:  # noqa: D105
+        # numpydoc ignore=GL08
+        return len(self.names)
