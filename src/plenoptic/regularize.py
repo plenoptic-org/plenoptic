@@ -147,7 +147,7 @@ class Penalties(torch.nn.Module):
     ]
 
     ``penalty_functions`` can also include :class:`torch.nn.Module`, in which case we
-    can move all sub-modules, buffers, etc. when calling ``to``
+    can move all sub-modules, buffers, etc. when calling ``to``:
 
     >>> class GaussianPenalty(torch.nn.Module):
     ...     def __init__(self, std=3.0):
