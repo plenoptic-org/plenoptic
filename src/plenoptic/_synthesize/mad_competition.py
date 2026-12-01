@@ -193,6 +193,7 @@ class MADCompetition(_OptimizedSynthesis):
         super().__init__(
             penalty_function=penalty_function, penalty_lambda=penalty_lambda
         )
+        self._penalty_lambda = self._penalty_lambda.to(image.dtype).to(image.device)
         validate_input(image)
         validate_metric(
             optimized_metric,
@@ -492,7 +493,7 @@ class MADCompetition(_OptimizedSynthesis):
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
             sm, fm, penalty = self._objective_function()
-            self._current_penalty = penalty.item()
+            self._current_penalty = penalty
             self._current_ref_metric = fm.item()
             self._current_opt_metric = sm.item()
 
@@ -645,7 +646,7 @@ class MADCompetition(_OptimizedSynthesis):
         return (
             synth_target * sm
             + self.metric_tradeoff_lambda * fixed_loss
-            + self.penalty_lambda * penalty
+            + (self.penalty_lambda * penalty).sum()
         )
 
     def get_progress(
@@ -855,12 +856,12 @@ class MADCompetition(_OptimizedSynthesis):
         loss = (
             synth_target * sm
             + self.metric_tradeoff_lambda * fixed_loss
-            + self.penalty_lambda * penalty
+            + (self.penalty_lambda * penalty).sum()
         )
         loss.backward(retain_graph=False)
         self._reference_metric_tmp.append(fm.item())
         self._optimized_metric_tmp.append(sm.item())
-        self._penalty_tmp.append(penalty.item())
+        self._penalty_tmp.append(penalty)
         return loss.item()
 
     def _optimizer_step(self, pbar: tqdm) -> Tensor:
@@ -914,11 +915,12 @@ class MADCompetition(_OptimizedSynthesis):
         self._pixel_change_norm.append(pixel_change_norm)
 
         # add extra info here if you want it to show up in progress bar
+        penalty_display = ", ".join([f"{p:.04e}" for p in self._penalties[-1]])
         pbar.set_postfix(
             OrderedDict(
                 loss=f"{loss:.04e}",
                 learning_rate=self.optimizer.param_groups[0]["lr"],
-                penalty=f"{self._penalties[-1]:.04e}",
+                penalty=f"[{penalty_display}]",
                 gradient_norm=f"{grad_norm:.04e}",
                 pixel_change_norm=f"{pixel_change_norm:.04e}",
                 reference_metric=f"{self._reference_metric_loss[-1]:.04e}",

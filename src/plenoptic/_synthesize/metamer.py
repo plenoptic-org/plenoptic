@@ -169,6 +169,7 @@ class Metamer(_OptimizedSynthesis):
         super().__init__(
             penalty_function=penalty_function, penalty_lambda=penalty_lambda
         )
+        self._penalty_lambda = self._penalty_lambda.to(image.dtype).to(image.device)
         validate_input(image)
         validate_model(
             model,
@@ -453,7 +454,7 @@ class Metamer(_OptimizedSynthesis):
         # compute current loss, no need to compute gradient
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
-            self._current_penalty = self.penalty_function(self.metamer).item()
+            self._current_penalty = self.penalty_function(self.metamer)
 
         pbar.close()
 
@@ -601,7 +602,7 @@ class Metamer(_OptimizedSynthesis):
         loss, penalty = self._objective_function(
             metamer, target_representation, **analyze_kwargs
         )
-        return loss + self.penalty_lambda * penalty
+        return loss + (self.penalty_lambda * penalty).sum()
 
     def get_progress(
         self,
@@ -790,9 +791,9 @@ class Metamer(_OptimizedSynthesis):
         """
         self.optimizer.zero_grad()
         loss, penalty = self._objective_function()
-        loss = loss + self.penalty_lambda * penalty
+        loss = loss + (self.penalty_lambda * penalty).sum()
         loss.backward(retain_graph=False)
-        self._penalty_tmp.append(penalty.item())
+        self._penalty_tmp.append(penalty)
         return loss.item()
 
     def _optimizer_step(self, pbar: tqdm) -> Tensor:
@@ -841,11 +842,12 @@ class Metamer(_OptimizedSynthesis):
         ).item()
         self._pixel_change_norm.append(pixel_change_norm)
         # add extra info here if you want it to show up in progress bar
+        penalty_display = ", ".join([f"{p:.04e}" for p in self._penalties[-1]])
         pbar.set_postfix(
             OrderedDict(
                 loss=f"{self._losses[-1]:.04e}",
                 learning_rate=self.optimizer.param_groups[0]["lr"],
-                penalty=f"{self._penalties[-1]:.04e}",
+                penalty=f"[{penalty_display}]",
                 gradient_norm=f"{grad_norm:.04e}",
                 pixel_change_norm=f"{pixel_change_norm:.04e}",
             )
@@ -1778,7 +1780,7 @@ class MetamerCTF(Metamer):
         # compute current loss, no need to compute gradient.
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
-            self._current_penalty = self.penalty_function(self.metamer).item()
+            self._current_penalty = self.penalty_function(self.metamer)
 
         pbar.close()
 
@@ -1852,6 +1854,7 @@ class MetamerCTF(Metamer):
             with torch.no_grad():
                 overall_loss = self.objective_function(None, None).item()
 
+        self._penalty_tmp = []
         loss = self.optimizer.step(self._closure)
         if self.scales[0] == "all":
             # then the loss computed above includes all scales
@@ -1859,7 +1862,7 @@ class MetamerCTF(Metamer):
 
         self._scales_loss.append(loss)
         self._losses.append(overall_loss)
-        self._penalties.append(self._penalty_tmp)
+        self._penalties.append(self._penalty_tmp[0])
 
         grad_norm = torch.linalg.vector_norm(self.metamer.grad.data, ord=2, dim=None)
         self._gradient_norm.append(grad_norm.item())
@@ -1876,11 +1879,12 @@ class MetamerCTF(Metamer):
         )
         self._pixel_change_norm.append(pixel_change_norm.item())
         # add extra info here if you want it to show up in progress bar
+        penalty_display = ", ".join([f"{p:.04e}" for p in self._penalties[-1]])
         pbar.set_postfix(
             OrderedDict(
                 loss=f"{overall_loss:.04e}",
                 learning_rate=self.optimizer.param_groups[0]["lr"],
-                penalty=f"{self._penalties[-1]:.04e}",
+                penalty=f"[{penalty_display}]",
                 gradient_norm=f"{grad_norm.item():.04e}",
                 pixel_change_norm=f"{pixel_change_norm.item():.04e}",
                 current_scale=self.scales[0],
@@ -1936,10 +1940,10 @@ class MetamerCTF(Metamer):
         loss, penalty = self._objective_function(
             self.metamer, target_rep, **analyze_kwargs
         )
-        loss = loss + self.penalty_lambda * penalty
+        loss = loss + (self.penalty_lambda * penalty).sum()
         loss.backward(retain_graph=False)
 
-        self._penalty_tmp = penalty.item()
+        self._penalty_tmp.append(penalty)
         return loss.item()
 
     def _check_convergence(

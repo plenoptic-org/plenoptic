@@ -739,9 +739,10 @@ class _OptimizedSynthesis(_Synthesis):
         if not isinstance(penalty_function, regularize.Penalties):
             penalty_function = regularize.Penalties(penalty_function)
         self._penalty_function = penalty_function
-        if penalty_lambda < 0:
+        penalty_lambda = torch.as_tensor(penalty_lambda)
+        if (penalty_lambda < 0).any():
             raise Exception("penalty_lambda must be non-negative!")
-        self._penalty_lambda = torch.as_tensor(penalty_lambda)
+        self._penalty_lambda = penalty_lambda
 
     @abc.abstractproperty
     def image(self):
@@ -1252,10 +1253,9 @@ class _OptimizedSynthesis(_Synthesis):
             else:
                 # compute current penalty, no need to compute gradient
                 with torch.no_grad():
-                    current_penalty = self.penalty_function(synth_attr).item()
-        return torch.as_tensor(
+                    current_penalty = self.penalty_function(synth_attr)
+        return torch.stack(
             [*self._penalties, current_penalty],
-            dtype=self.image.dtype,
         )
 
     @property

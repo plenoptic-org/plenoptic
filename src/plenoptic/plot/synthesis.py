@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from .. import tensors
+from .. import tensors, to_numpy
 from .._synthesize import Eigendistortion, MADCompetition, Metamer
 from . import display
 from .metamer import _representation_error, metamer_representation_error
@@ -244,20 +244,24 @@ def synthesis_loss(
     if isinstance(synthesis_object, Metamer):
         if hasattr(ax, "__iter__"):
             raise ValueError("if synthesis_object is a Metamer, ax cannot be a list!")
-        met_loss = (
-            synthesis_object.losses
-            - synthesis_object.penalty_lambda * synthesis_object.penalties
-        )
+        penalty = (synthesis_object.penalty_lambda * synthesis_object.penalties).sum(1)
+        met_loss = synthesis_object.losses - to_numpy(penalty)
         ax.plot(met_loss, label="metamer loss", **kwargs)
+        this_penalty = (synthesis_object.penalty_lambda * progress["penalties"]).sum()
         ax.scatter(
             progress["iteration"],
-            progress["losses"]
-            - synthesis_object.penalty_lambda * progress["penalties"],
+            progress["losses"] - to_numpy(this_penalty),
             c="r",
         )
         ax.set(xlabel="Synthesis iteration", ylabel="Loss", yscale="log")
         if plot_penalties:
-            ax.plot(synthesis_object.penalties, label="penalty", **kwargs)
+            ax.plot(
+                to_numpy(synthesis_object.penalties),
+                label=synthesis_object.penalty_function.names,
+                **kwargs,
+            )
+            y = progress["penalties"]
+            ax.scatter(y.numel() * [progress["iteration"]], to_numpy(y), c="r")
             ax.legend()
         axes_dict = {"loss": ax}
     elif isinstance(synthesis_object, MADCompetition):
@@ -282,14 +286,20 @@ def synthesis_loss(
         names = ["reference_metric_loss", "optimized_metric_loss"]
         axes_dict = {}
         if plot_penalties:
-            losses.append(synthesis_object.penalties)
+            losses.append(to_numpy(synthesis_object.penalties))
             names.append("penalties")
         for ax_, loss, name in zip(ax, losses, names):
+            if name == "penalties":
+                kwargs["label"] = synthesis_object.penalty_function.names
             ax_.plot(loss, **kwargs)
-            ax_.scatter(progress["iteration"], progress[name], c="r")
+            y = progress[name]
+            x = [progress["iteration"]] * y.numel()
+            ax_.scatter(x, to_numpy(y), c="r")
             ax_.set(
                 xlabel="Synthesis iteration", ylabel=name.capitalize().replace("_", " ")
             )
+            if name == "penalties":
+                ax_.legend()
             axes_dict[name] = ax_
     return axes_dict
 

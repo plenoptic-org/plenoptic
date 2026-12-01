@@ -563,7 +563,8 @@ def validate_penalty(
     if penalty.numel() != penalty_lambda.numel():
         raise ValueError(
             "penalty_function should return a scalar value per penalty_lambda but"
-            + f" output had shape {penalty.shape}"
+            f" output had shape {penalty.shape} and penalty_lambda has shape "
+            f"{penalty_lambda.shape}"
         )
     test_img.requires_grad_()
     try:
