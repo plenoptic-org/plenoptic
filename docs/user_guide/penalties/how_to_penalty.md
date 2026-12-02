@@ -27,7 +27,7 @@ Plenoptic's {class}`~plenoptic.Metamer` and {class}`~plenoptic.MADCompetition` o
 
 When synthesizing a metamer, we are searching for a new image whose model representation matches that of a target image. Plenoptic performs this procedure as an iterative optimization function, minimizing the objective function:
 
-$$ L(M(x), M(\hat{x})) + \lambda P(\hat{x}) $$
+$$ L(M(x), M(\hat{x})) + \sum_i \lambda_i P_i(\hat{x}) $$
 
 where:
 
@@ -35,8 +35,8 @@ where:
 - $x$ is {attr}`~plenoptic.Metamer.image`, the image whose model representation we are trying to match.
 - $\hat{x}$ is {attr}`~plenoptic.Metamer.metamer`, the image we are synthesizing.
 - $L$ is {attr}`~plenoptic.Metamer.loss_function`, a function which accepts two tensors and returns a scalar, which defines how different two representation tensors are (by default, {func}`plenoptic.loss.mse`).
-- $P$ is {attr}`~plenoptic.Metamer.penalty_function`, a function which accepts a single tensor and returns a scalar, and the focus of this notebook (by default, {func}`plenoptic.regularize.penalize_range`).
-- $\lambda$ is {attr}`~plenoptic.Metamer.penalty_lambda`, a scalar that controls the balance between {attr}`~plenoptic.Metamer.loss_function` and {attr}`~plenoptic.Metamer.penalty_function` (by default, `0.1`).
+- $P_i$ is {attr}`~plenoptic.Metamer.penalty_function`, a function which accepts a single tensor and returns a scalar, and the focus of this notebook (by default, {func}`plenoptic.regularize.penalize_range`). This can be a single function or a list of such callables, in which case we require a separate {attr}`~plenoptic.Metamer.penalty_lambda` per function.
+- $\lambda_i$ is {attr}`~plenoptic.Metamer.penalty_lambda`, a scalar that controls the balance between {attr}`~plenoptic.Metamer.loss_function` and {attr}`~plenoptic.Metamer.penalty_function` (by default, `0.1`).
 
 All of the above are arguments passed at initialization of the {class}`~plenoptic.Metamer` object except $\hat{x}$ / {attr}`~plenoptic.Metamer.metamer`.
 
@@ -113,6 +113,8 @@ def create_metamer_figure(met, suptitle):
 
 def plot_penalty(img, custom_penalty, x_vlines, x_range):
     """Plot penalty over range of values."""
+    if not isinstance(custom_penalty, list):
+        custom_penalty = [custom_penalty]
     # Create a 1d tensor of values with specified range
     vals = torch.linspace(*x_range, 100).to(img.dtype).to(img.device)
     # Take advantage of broadcasting to create a single tensor of shape (100, 1, 256,
@@ -120,9 +122,10 @@ def plot_penalty(img, custom_penalty, x_vlines, x_range):
     imgs = vals.reshape(len(vals), 1, 1, 1) * torch.ones_like(img)
     # torch vmap allows us to apply custom_penalty independently across the 0th
     # dimension, so that we're applying it separately to each of our synthetic images.
-    penalties = torch.func.vmap(custom_penalty)(imgs)
+    penalties = torch.stack([torch.func.vmap(p)(imgs) for p in custom_penalty], 1)
     fig, ax = plt.subplots(1, 1)
-    ax.plot(po.to_numpy(vals), po.to_numpy(penalties))
+    labels = [p.__name__ for p in custom_penalty]
+    ax.plot(po.to_numpy(vals), po.to_numpy(penalties), labels=labels)
     # Let's add some vertical lines showing where our min and max allowed values are.
     if not (penalties < 0).any():
         ylim = (-ax.get_ylim()[1] / 1000, ax.get_ylim()[1])
@@ -132,6 +135,7 @@ def plot_penalty(img, custom_penalty, x_vlines, x_range):
         ylim = ax.get_ylim()
     ax.vlines(x_vlines, *ylim, "k", "dashed")
     ax.set(ylim=ylim, xlabel="Pixel value", ylabel="Penalty value")
+    ax.legend()
     return fig
 ```
 
@@ -321,13 +325,16 @@ In the above plot we can see that our penalty now varies between 0 and 1, with t
 One final modification: when synthesizing images, it is generally desirable for all pixel values to lie within $[0, 1]$, so they can be displayed (which is why this is plenoptic's default behavior, as discussed at the top of this notebook). To ensure that, let's modify our penalty one last time, summing together the two penalties that encourage these two different behaviors.
 
 ```{code-cell} ipython3
-def custom_penalty(image):
-    penalty_one = po.regularize.penalize_range(image, allowed_range=(0.4, 0.6))
-    penalty_two = po.regularize.penalize_range(image, allowed_range=(0, 1))
-    return torch.exp(-penalty_one / 1000) + penalty_two
+def penalty_one(image):
+    penalty = po.regularize.penalize_range(image, allowed_range=(0.4, 0.6))
+    return torch.exp(-penalty / 1000)
 
 
-plot_penalty(img, custom_penalty, [0.4, 0.6], x_range=[-0.01, 1.01]);
+def penalty_two(image):
+    return po.regularize.penalize_range(image, allowed_range=(0, 1))
+
+
+plot_penalty(img, [penalty_one, penalty_two], [0.4, 0.6], x_range=[-0.01, 1.01]);
 ```
 
 In the plot above, we can see that the penalty takes a smaller value when the input satisfies both of our constraints above (that is, all pixel values lie within either $[0, 0.4]$ or $[0.6, 1]$), gradually increases as we move towards $0.4$ or $0.6$ and increases sharply as we move outside $[0, 1]$ (note the range of x-values!).
@@ -344,8 +351,8 @@ create_metamer_figure(
 ```
 
 And now we can see that the model metamer pixel values mostly lie outside the range $[0.4, 0.6]$ and within $[0, 1]$. We can see a couple of other interesting results of our penalty function:
-- We have no pixels outside of $[0, 1]$, but we do have some pixels in $[0.4, 0.6]$. If we look at our penalty plot above, we can see that the magnitude of the penalty is much larger for values outside $[0, 1]$ than for those within $[0.4, 0.6]$, so it makes sense that we would see an asymmetry in the resulting metamer. If we do not wish this to be the case, we could multiply the components of the penalty (e.g., `penalty_two`) by some scalar to increase or decrease their relative importance.
-- More subtly, it looks like the pixel values are being pushed to a bimodal distribution, clumping near the values 0 and 1, instead of being uniformly distributed within $[0, 0.4]$ and $[0.6, 1]$. Again, returning to the penalty plot above can help explain this: we see that the penalty decreases very gradually as you move away from $0.4$ or $0.6$, and so it only approaches a value and a slope of zero as you near $0.2$ / $0.8$. If we do not wish to see this bimodal distribution, we could instead pick a penalty whose value decreases more rapidly within the allowed range (for example, changing `custom_penalty` above to use `penalty_one = plenoptic.regularize.penalize_range(image, allowed_range=(0.45, 0.65)` or replacing the `torch.exp(-penalty_one / 1000)` with different function entirely, such as a narrow Gaussian centered at 0.5).
+- We have no pixels outside of $[0, 1]$, but we do have some pixels in $[0.4, 0.6]$. If we look at our penalty plot above, we can see that the magnitude of the penalty is much larger for values outside $[0, 1]$ than for those within $[0.4, 0.6]$, so it makes sense that we would see an asymmetry in the resulting metamer. If we do not wish this to be the case, we could pass a larger value for the corresponding {attr}`~plenoptic.Metamer.penalty_lambda`.
+- More subtly, it looks like the pixel values are being pushed to a bimodal distribution, clumping near the values 0 and 1, instead of being uniformly distributed within $[0, 0.4]$ and $[0.6, 1]$. Again, returning to the penalty plot above can help explain this: we see that the penalty decreases very gradually as you move away from $0.4$ or $0.6$, and so it only approaches a value and a slope of zero as you near $0.2$ / $0.8$. If we do not wish to see this bimodal distribution, we could instead pick a penalty whose value decreases more rapidly within the allowed range (for example, changing `penalty_one` above to use `penalty = plenoptic.regularize.penalize_range(image, allowed_range=(0.45, 0.65)` or replacing its `torch.exp(-penalty / 1000)` with different function entirely, such as a narrow Gaussian centered at 0.5).
 
 We probably could've predicted the above two points by thinking more carefully through the plot of the penalty as a function of the pixel values. This hopefully demonstrates the utility of thinking about your penalty's value and how it will affect your synthesis. When the penalty is operating on pixel values, its behavior is relatively easy to check, but you are encouraged to try any custom penalties on a variety of inputs to better understand their behavior before using them for synthesis!
 
@@ -361,7 +368,9 @@ In order to increase the relative importance of the metamer loss (over the penal
 This value defaults to 0.1, which you can see by looking at the docstring. Let's try decreasing it:
 
 ```{code-cell} ipython3
-met = po.Metamer(img, model, penalty_function=custom_penalty, penalty_lambda=0.025)
+met = po.Metamer(
+    img, model, penalty_function=custom_penalty, penalty_lambda=[0.025, 0.025]
+)
 met.synthesize(MAX_ITER, stop_criterion=1e-16)
 
 create_metamer_figure(
