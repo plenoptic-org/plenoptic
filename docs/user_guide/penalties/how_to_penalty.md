@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.5
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -125,7 +125,7 @@ def plot_penalty(img, custom_penalty, x_vlines, x_range):
     penalties = torch.stack([torch.func.vmap(p)(imgs) for p in custom_penalty], 1)
     fig, ax = plt.subplots(1, 1)
     labels = [p.__name__ for p in custom_penalty]
-    ax.plot(po.to_numpy(vals), po.to_numpy(penalties), labels=labels)
+    ax.plot(po.to_numpy(vals), po.to_numpy(penalties), label=labels)
     # Let's add some vertical lines showing where our min and max allowed values are.
     if not (penalties < 0).any():
         ylim = (-ax.get_ylim()[1] / 1000, ax.get_ylim()[1])
@@ -135,7 +135,8 @@ def plot_penalty(img, custom_penalty, x_vlines, x_range):
         ylim = ax.get_ylim()
     ax.vlines(x_vlines, *ylim, "k", "dashed")
     ax.set(ylim=ylim, xlabel="Pixel value", ylabel="Penalty value")
-    ax.legend()
+    if len(custom_penalty) > 1:
+        ax.legend()
     return fig
 ```
 
@@ -322,7 +323,9 @@ plot_penalty(img, custom_penalty, [0.4, 0.6], (0, 1));
 
 In the above plot we can see that our penalty now varies between 0 and 1, with the maximum occurring within the disallowed values, and decreasing gradually as you move outside the range.
 
-One final modification: when synthesizing images, it is generally desirable for all pixel values to lie within $[0, 1]$, so they can be displayed (which is why this is plenoptic's default behavior, as discussed at the top of this notebook). To ensure that, let's modify our penalty one last time, summing together the two penalties that encourage these two different behaviors.
+One final modification: when synthesizing images, it is generally desirable for all pixel values to lie within $[0, 1]$, so they can be displayed (which is why this is plenoptic's default behavior, as discussed at the top of this notebook).
+
+To ensure that, we can use two separate penalties. As we saw in the equation at the top of the page, the objective function includes the sum across all penalty functions, and {class}`~plenoptic.Metamer` handles this for us under the hood.
 
 ```{code-cell} ipython3
 def penalty_one(image):
@@ -339,10 +342,10 @@ plot_penalty(img, [penalty_one, penalty_two], [0.4, 0.6], x_range=[-0.01, 1.01])
 
 In the plot above, we can see that the penalty takes a smaller value when the input satisfies both of our constraints above (that is, all pixel values lie within either $[0, 0.4]$ or $[0.6, 1]$), gradually increases as we move towards $0.4$ or $0.6$ and increases sharply as we move outside $[0, 1]$ (note the range of x-values!).
 
-Now let's use the function for metamer synthesis:
+Now let's use these functions for metamer synthesis:
 
 ```{code-cell} ipython3
-met = po.Metamer(img, model, penalty_function=custom_penalty)
+met = po.Metamer(img, model, penalty_function=[penalty_one, penalty_two])
 met.synthesize(MAX_ITER, stop_criterion=1e-16)
 
 create_metamer_figure(
@@ -369,7 +372,10 @@ This value defaults to 0.1, which you can see by looking at the docstring. Let's
 
 ```{code-cell} ipython3
 met = po.Metamer(
-    img, model, penalty_function=custom_penalty, penalty_lambda=[0.025, 0.025]
+    img,
+    model,
+    penalty_function=[penalty_one, penalty_two],
+    penalty_lambda=0.025,
 )
 met.synthesize(MAX_ITER, stop_criterion=1e-16)
 
@@ -383,7 +389,9 @@ In the above plots, we can see that the metamer is of good quality (the two bott
 If we continued to decrease {attr}`~plenoptic.Metamer.penalty_lambda`, eventually we'd reach a point where the penalty was having no effect at all:
 
 ```{code-cell} ipython3
-met_small = po.Metamer(img, model, penalty_function=custom_penalty, penalty_lambda=1e-6)
+met_small = po.Metamer(
+    img, model, penalty_function=[penalty_one, penalty_two], penalty_lambda=1e-6
+)
 met_small.synthesize(MAX_ITER, stop_criterion=1e-16)
 
 create_metamer_figure(
@@ -396,7 +404,9 @@ While we have a good metamer, we can see that many pixel values in our metamer l
 Conversely, for a very large lambda, the objective function will focus exclusively on minimizing the penalty, ignoring the metamer loss entirely:
 
 ```{code-cell} ipython3
-met_large = po.Metamer(img, model, penalty_function=custom_penalty, penalty_lambda=1e6)
+met_large = po.Metamer(
+    img, model, penalty_function=[penalty_one, penalty_two], penalty_lambda=1e6
+)
 met_large.synthesize(MAX_ITER, stop_criterion=1e-16)
 
 create_metamer_figure(
@@ -406,19 +416,47 @@ create_metamer_figure(
 
 While we have satisfied our constraint (all pixel values lie within $[0, 0.4]$ or $[0.6, 1]$), we have not successfully found a model metamer.
 
-In all cases, the actual penalty values start at approximately the same value. Because of their relative importance in the objective function, their final value will vary: the larger lambda is, the lower the penalty will become, but at the potential cost of the metamer loss remaining high.
+The following plot shows the loss curves over synthesis: the metamer loss in blue and the values for the two penalty functions in orange and blue. In all cases, the actual penalty values start at approximately the same value (0 for `penalty_one`, $10^-2$ for `penalty_two`). Because of their relative importance in the objective function, the final penalty values will vary: the larger lambda is, the lower the penalties will become, but at the potential cost of the metamer loss remaining high.
 
 ```{code-cell} ipython3
 fig, axes = plt.subplots(1, 3, figsize=(15, 5), sharey=True)
-po.plot.synthesis_loss(met, plot_penalties=True, ax=axes[0])
-axes[0].set_title("Lambda just right")
-po.plot.synthesis_loss(met_small, plot_penalties=True, ax=axes[1])
-axes[1].set_title("Lambda too small")
+po.plot.synthesis_loss(met_small, plot_penalties=True, ax=axes[0])
+axes[0].set_title("Lambda too small")
+po.plot.synthesis_loss(met, plot_penalties=True, ax=axes[1])
+axes[1].set_title("Lambda just right")
 po.plot.synthesis_loss(met_large, plot_penalties=True, ax=axes[2])
 axes[2].set_title("Lambda too large");
 ```
 
-Remember from the [beginning of the notebook](how-to-penalty) that our objective function balances the contribution of these components. Finding the right lambda value so that neither overwhelms the other is key!
+Remember from the [beginning of the notebook](how-to-penalty) that our objective function balances the contribution of these components. Finding the right lambda value so that no component dominates is key!
+
+# Setting lambda values separately
+
+Looking at the curves above, we can see that the value for `penalty_one` is always higher than `penalty_two`. When combining multiple penalty functions, as we do here, we are able to set separate {attr}`~plenoptic.Metamer.penalty_lambda` values for each function by passing a list of the same length as our {attr}`~plenoptic.Metamer.penalty_function` list. This allows us to increase the weight of `penalty_one` in our objective function while keeping the weight of `penalty_two` constant:
+
+```{code-cell} ipython3
+met_large = po.Metamer(
+    img,
+    model,
+    penalty_function=[penalty_one, penalty_two],
+    penalty_lambda=[0.05, 0.025],
+)
+met_large.synthesize(MAX_ITER, stop_criterion=1e-16)
+
+create_metamer_figure(
+    met_large, "Encourage pixels outside [0.4, 0.6] -- Separate lambdas, good behavior"
+);
+```
+
+```{code-cell} ipython3
+fig, axes = plt.subplots(1, 2, figsize=(10, 5), sharey=True)
+po.plot.synthesis_loss(met, plot_penalties=True, ax=axes[0])
+axes[0].set_title("Lambda just right")
+po.plot.synthesis_loss(met_large, plot_penalties=True, ax=axes[1])
+axes[1].set_title("Lambda too large");
+```
+
+For this problem, however, there does not appear to be a much better solution than the one we already showed: increasing the lambda for `penalty_one` slightly leads to no change in behavior, as seen here. If we continue increasing lambda for `penalty_one`, we'll start to see the same problem as for our overly large lambda above: `penalty_one` drops but the value of our metamer loss (and `penalty_two`, in this case) increases.
 
 ## Concluding thoughts
 
