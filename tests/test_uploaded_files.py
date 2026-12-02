@@ -1108,13 +1108,13 @@ class TestTutorialNotebooks:
                 penalty = spyr_power(pyr(x))
                 penalty = mask * (penalty / original_power)
                 penalty = torch.exp(-torch.mean(penalty.diff(dim=0).pow(2)))
-                return po.regularize.penalize_range(x) + penalty
+                return penalty
 
             met = po.Metamer(
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=vertical_penalty,
+                penalty_function=[po.regularize.penalize_range, vertical_penalty],
                 penalty_lambda=0.1,
             )
             met.setup(initial_image=init_img)
@@ -1124,7 +1124,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=vertical_penalty,
+                penalty_function=[po.regularize.penalize_range, vertical_penalty],
                 penalty_lambda=0.1,
             )
             met_up.load(
@@ -1151,13 +1151,13 @@ class TestTutorialNotebooks:
                 penalty = spyr_power(pyr(x))
                 penalty = mask * (penalty / original_power)
                 penalty = torch.exp(-torch.mean(penalty.diff(dim=0).pow(2)))
-                return po.regularize.penalize_range(x) + penalty
+                return penalty
 
             met = po.Metamer(
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=vertical_penalty,
+                penalty_function=[po.regularize.penalize_range, vertical_penalty],
                 penalty_lambda=0.1,
             )
             met.setup(initial_image=init_img_curie)
@@ -1167,7 +1167,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=vertical_penalty,
+                penalty_function=[po.regularize.penalize_range, vertical_penalty],
                 penalty_lambda=0.1,
             )
             met_up.load(
@@ -1192,13 +1192,13 @@ class TestTutorialNotebooks:
                 penalty = spyr_power(pyr(x))
                 penalty = mask * (penalty / original_power)
                 penalty = torch.exp(-torch.mean(penalty.diff(dim=0).pow(2)))
-                return po.regularize.penalize_range(x) + penalty
+                return penalty
 
             met = po.Metamer(
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=low_penalty,
+                penalty_function=[po.regularize.penalize_range, low_penalty],
                 penalty_lambda=0.07,
             )
             met.setup(initial_image=init_img)
@@ -1208,7 +1208,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=low_penalty,
+                penalty_function=[po.regularize.penalize_range, low_penalty],
                 penalty_lambda=0.07,
             )
             met_up.load(
@@ -1233,13 +1233,13 @@ class TestTutorialNotebooks:
                 penalty = spyr_power(pyr(x))
                 penalty = mask * (penalty / original_power)
                 penalty = torch.exp(-torch.mean(penalty.diff(dim=0).pow(2)))
-                return po.regularize.penalize_range(x) + penalty
+                return penalty
 
             met = po.Metamer(
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=low_penalty,
+                penalty_function=[po.regularize.penalize_range, low_penalty],
                 penalty_lambda=0.05,
             )
             met.setup(initial_image=init_img_curie)
@@ -1249,7 +1249,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=low_penalty,
+                penalty_function=[po.regularize.penalize_range, low_penalty],
                 penalty_lambda=0.05,
             )
             met_up.load(
@@ -1270,7 +1270,7 @@ class TestTutorialNotebooks:
 
             def dists_penalty(x):
                 penalty = dists(x[:1], x[1:])
-                return po.regularize.penalize_range(x) + torch.exp(-penalty)
+                return torch.exp(-penalty)
 
             met = po.Metamer(img, lg_model, po.loss.l2_norm)
             met.setup(initial_image=init_img)
@@ -1280,7 +1280,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=dists_penalty,
+                penalty_function=[po.regularize.penalize_range, dists_penalty],
                 penalty_lambda=0.5,
             )
             met_penalty.setup(initial_image=met.metamer, optimizer_kwargs={"lr": 0.03})
@@ -1290,7 +1290,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=dists_penalty,
+                penalty_function=[po.regularize.penalize_range, dists_penalty],
                 penalty_lambda=0.5,
             )
             met_up.load(
@@ -1313,7 +1313,7 @@ class TestTutorialNotebooks:
 
             def dists_penalty(x):
                 penalty = dists(x[:1], x[1:])
-                return po.regularize.penalize_range(x) + torch.exp(-penalty)
+                return torch.exp(-penalty)
 
             met = po.Metamer(img, lg_model, po.loss.l2_norm)
             met.setup(initial_image=init_img_curie)
@@ -1323,7 +1323,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=dists_penalty,
+                penalty_function=[po.regularize.penalize_range, dists_penalty],
                 penalty_lambda=0.5,
             )
             met_penalty.setup(initial_image=met.metamer, optimizer_kwargs={"lr": 0.03})
@@ -1333,7 +1333,7 @@ class TestTutorialNotebooks:
                 img,
                 lg_model,
                 po.loss.l2_norm,
-                penalty_function=dists_penalty,
+                penalty_function=[po.regularize.penalize_range, dists_penalty],
                 penalty_lambda=0.5,
             )
             met_up.load(

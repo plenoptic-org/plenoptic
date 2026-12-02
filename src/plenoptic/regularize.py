@@ -263,4 +263,8 @@ class Penalties(torch.nn.Module):
 
     def __len__(self) -> int:  # noqa: D105
         # numpydoc ignore=GL08
-        return len(self.names)
+        return len(self.penalty_functions)
+
+    def __getitem__(self, i: int) -> Callable[[Tensor], Tensor]:  # noqa: D105
+        # numpydoc ignore=GL08
+        return self.penalty_functions[i]

@@ -44,6 +44,10 @@ def _get_name(x: object) -> str:
     """  # numpydoc ignore=ES01
     if x is None:
         return None
+    if isinstance(x, regularize.Penalties):
+        # handle Penalties separately: return the names of its component penalty
+        # functions
+        return ",".join([_get_name(i) for i in x])
     try:
         # if this passes, attr is a function
         name = f"{x.__module__}.{x.__name__}"
@@ -743,7 +747,10 @@ class _OptimizedSynthesis(_Synthesis):
         if not isinstance(penalty_function, regularize.Penalties):
             penalty_function = regularize.Penalties(penalty_function)
         self._penalty_function = penalty_function
-        penalty_lambda = torch.as_tensor(penalty_lambda)
+        # Initialize as float64 to avoid losing precision (standard python
+        # floats are float64, see
+        # https://docs.python.org/3/tutorial/floatingpoint.html#representation-error)
+        penalty_lambda = torch.as_tensor(penalty_lambda, dtype=torch.float64)
         if (penalty_lambda < 0).any():
             raise Exception("penalty_lambda must be non-negative!")
         self._penalty_lambda = penalty_lambda
