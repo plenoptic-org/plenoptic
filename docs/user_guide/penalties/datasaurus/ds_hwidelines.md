@@ -247,7 +247,7 @@ Our intended shape here, as can be seen above, is two horizontal streaks, about 
 - `polygon_penalty`: breaks points into small groups and computes the MSE between the pairwise distances between all the points in each groups and a specified value. Together with `centroid_penalty`, attempts to evenly distribute points across space, see [](ds_polygons.md) for more details.
 - `centroid_penalty`: breaks points into small groups and computes the MSE between the pairwise distances between the centroids of all those groups and a specified value. Together with `polygon_penalty`, attempts to evenly distribute points across space, see [](ds_oval.md) for more details.
 
-To use this penalty with synthesis, we define the parameters (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the parameters (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def predict_line(x_vals, intercepts, slope):

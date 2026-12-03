@@ -241,7 +241,7 @@ for i, title in enumerate(["dino (target)", "dots"]):
 
 Our intended shape here, as can be seen above, is nine small circular clusters evenly distributed across the space. To encourage metamer synthesis to find such a dataset, we create a function, `dots_penalty` which accepts a list of locations, arbitrarily splits the data into a group per location, and returns the squared distance between each point and its corresponding location, averaged across all points (the squared distance is easier to optimize for {class}`torch.optim.LBFGS` than the distance, which has a square root). As we are seeking to minimize this value, our penalty will try to push all points onto the specified locations.
 
-To use this penalty with synthesis, we define the centers and radius (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the centers and radius (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def dots_penalty(data, target_ctrs):

@@ -242,7 +242,7 @@ Our intended shape here, as can be seen above, is four vertical lines, roughly e
 - `lines_penalty` returns the mean-squared error for a set of points, given a user-specified set of slopes and intercepts. This function arbitrarily splits the data into one group per intercept.
 - `vlines_penalty` ensures that the input arguments are the proper type and shape, then calls `lines_penalty`.
 
-To use this penalty with synthesis, we define the x-values of the vertical lines (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the x-values of the vertical lines (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 :::{admonition} Other slopes/intercepts
 :class: seealso

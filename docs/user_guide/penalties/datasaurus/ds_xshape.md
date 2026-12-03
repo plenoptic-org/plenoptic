@@ -244,7 +244,7 @@ Our intended shape here, as can be seen above, is two lines crossing in the cent
 
 Note that we arbitrarily split the points in two, assigning the first half to one line and the second half to the other, regardless of where they started.
 
-To use this penalty with synthesis, we define the slopes and intercepts and combine the resulting value with a range penalty which requires all points to lie between 0 and 100. In order for the penalty to find an X shape, there must be two lines: one with a positive slope and a negative intercept, the other with a negative slope and a large positive intercept.
+To use this penalty with synthesis, we define the slopes and intercepts and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100. In order for the penalty to find an X shape, there must be two lines: one with a positive slope and a negative intercept, the other with a negative slope and a large positive intercept.
 
 :::{admonition} Other slopes/intercepts
 :class: seealso

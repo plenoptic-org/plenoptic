@@ -220,7 +220,7 @@ def single_scatter(xy, ax, title=None, xlim=(0, 100), ylim=(0, 100), **scatter_k
 
 The penalty in this example was developed while working on the [](ds_hwidelines.md) and [](ds_vwidelines.md) examples (you can see it also being used there). The goal for this penalty was to encourage the points to distribute themselves a little more evenly across the plot, instead of clumping up on top of each other. To that end, the penalty breaks the points into small groups and computes the pairwise Euclidean distance between all points in each group, and then computes the MSE between these distances and some specified target. Importantly, this penalty does not place any restriction on the distances between groups (see [](ds_oval.md) for what adding that restriction looks like). Additionally, because the total number of points may not be divisible by the group size, some small number of points are completely unconstrained and can fly to any part of the plot.
 
-To use this penalty with synthesis, we define the size of these groups and the target distance (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the size of these groups and the target distance (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def polygon_penalty(data, target_dist, nbr):
