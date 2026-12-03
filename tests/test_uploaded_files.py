@@ -1359,6 +1359,14 @@ class TestTutorialNotebooks:
 
         @pytest.fixture(scope="class")
         @classmethod
+        def datasaurus_range_func(cls):
+            def datasaurus_range(x):
+                po.regularize.penalize_range(x, (0, 100))
+
+            return datasaurus_range
+
+        @pytest.fixture(scope="class")
+        @classmethod
         def datasaurus_model(cls):
             class DatasaurusModel(torch.nn.Module):
                 def __init__(self, n_pts=None, dtype=None):
@@ -1417,24 +1425,25 @@ class TestTutorialNotebooks:
             "ignore:plenoptic's methods have mostly been tested on 4d:UserWarning"
         )
         @pytest.mark.filterwarnings("ignore:input_tensor range is:UserWarning")
-        def test_circle(self, datasaurus, datasaurus_model, datasaurus_metamers):
+        def test_circle(
+            self,
+            datasaurus,
+            datasaurus_model,
+            datasaurus_metamers,
+            datasaurus_range_func,
+        ):
             po.set_seed(0)
             torch.use_deterministic_algorithms(True)
 
-            def circle_penalty(data, target_ctr, target_r):
+            def circle_penalty_center(data, target_ctr=(50, 50), target_r=35):
                 target_ctr = torch.as_tensor(target_ctr).unsqueeze(-1)
                 R = (data - target_ctr).pow(2).sum(0).sqrt()
                 return (R - target_r).pow(2).sum()
 
-            def penalty(x):
-                range_penalty = po.regularize.penalize_range(x, (0, 100))
-                circle = circle_penalty(x, [50, 50], 35)
-                return range_penalty + circle
-
             met = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=penalty,
+                penalty_function=[datasaurus_range_func, circle_penalty_center],
                 penalty_lambda=0.00005,
             )
             met.setup(
@@ -1453,7 +1462,7 @@ class TestTutorialNotebooks:
             met_up = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=penalty,
+                penalty_function=[datasaurus_range_func, circle_penalty_center],
                 penalty_lambda=0.00005,
             )
             with pytest.warns(UserWarning, match="You will need to call setup"):
@@ -1467,7 +1476,13 @@ class TestTutorialNotebooks:
             "ignore:plenoptic's methods have mostly been tested on 4d:UserWarning"
         )
         @pytest.mark.filterwarnings("ignore:input_tensor range is:UserWarning")
-        def test_bullseye(self, datasaurus, datasaurus_model, datasaurus_metamers):
+        def test_bullseye(
+            self,
+            datasaurus,
+            datasaurus_model,
+            datasaurus_metamers,
+            datasaurus_range_func,
+        ):
             po.set_seed(0)
             torch.use_deterministic_algorithms(True)
 
@@ -1476,21 +1491,16 @@ class TestTutorialNotebooks:
                 R = (data - target_ctr).pow(2).sum(0).sqrt()
                 return (R - target_r).pow(2).sum()
 
-            def bullseye_penalty(data, target_ctr, target_rs):
+            def bullseye_penalty_center(data, target_ctr=(50, 50), target_rs=(20, 40)):
                 n_pts = data.shape[-1]
                 a = circle_penalty(data[..., n_pts // 2 :], target_ctr, target_rs[0])
                 b = circle_penalty(data[..., : n_pts // 2], target_ctr, target_rs[1])
                 return a + b
 
-            def penalty(x):
-                range_penalty = po.regularize.penalize_range(x, (0, 100))
-                bullseye = bullseye_penalty(x, [50, 50], [20, 40])
-                return range_penalty + bullseye
-
             met = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=penalty,
+                penalty_function=[datasaurus_range_func, bullseye_penalty_center],
                 penalty_lambda=0.0005,
             )
             met.setup(
@@ -1509,7 +1519,7 @@ class TestTutorialNotebooks:
             met_up = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=penalty,
+                penalty_function=[datasaurus_range_func, bullseye_penalty_center],
                 penalty_lambda=0.0005,
             )
             with pytest.warns(UserWarning, match="You will need to call setup"):
@@ -1946,24 +1956,25 @@ class TestTutorialNotebooks:
             "ignore:plenoptic's methods have mostly been tested on 4d:UserWarning"
         )
         @pytest.mark.filterwarnings("ignore:input_tensor range is:UserWarning")
-        def test_away(self, datasaurus, datasaurus_model, datasaurus_metamers):
+        def test_away(
+            self,
+            datasaurus,
+            datasaurus_model,
+            datasaurus_metamers,
+            datasaurus_range_func,
+        ):
             po.set_seed(0)
             torch.use_deterministic_algorithms(True)
 
-            def away_penalty(data, target_ctr, std=5):
+            def away_penalty_center(data, target_ctr=(50, 50), std=5):
                 target_ctr = torch.as_tensor(target_ctr).unsqueeze(-1)
                 r = (data - target_ctr).pow(2).sum(0).sqrt()
                 return torch.exp(-r.pow(2) / (2 * std**2)).mean()
 
-            def penalty(x):
-                range_penalty = po.regularize.penalize_range(x, (0, 100))
-                away = away_penalty(x, [50, 50])
-                return range_penalty + away
-
             met = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=penalty,
+                penalty_function=[datasaurus_range_func, away_penalty_center],
                 penalty_lambda=1,
             )
             met.setup(
@@ -1982,7 +1993,7 @@ class TestTutorialNotebooks:
             met_up = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=penalty,
+                penalty_function=[datasaurus_range_func, away_penalty_center],
                 penalty_lambda=1,
             )
             with pytest.warns(UserWarning, match="You will need to call setup"):

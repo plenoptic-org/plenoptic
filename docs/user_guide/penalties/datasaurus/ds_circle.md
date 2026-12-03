@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.5
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_circle.ipynb`**!
 # circle
 
 In this notebook, we will create a datasaurus metamer shaped like a circle.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -255,14 +254,21 @@ ctr = (50, 50)
 radius = 35
 
 
-def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    circle = circle_penalty(x, ctr, radius)
-    return range_penalty + circle
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
+def circle_penalty_center(x):
+    return circle_penalty(x, ctr, radius)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.00005)
+met = po.Metamer(
+    data[0],
+    model,
+    penalty_function=[datasaurus_range, circle_penalty_center],
+    penalty_lambda=0.00005,
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

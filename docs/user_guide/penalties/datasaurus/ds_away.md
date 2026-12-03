@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.5
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -238,7 +238,7 @@ for i, title in enumerate(["dino (target)", "away"]):
     model.plot_representation(model(data)[0], axes[i, 1:], "lines")
 ```
 
-Our intended shape here, as can be seen above, is a somewhat randomly-distributed bunch of points, with absolutely no points found in the center of the distribution. To encourage metamer synthesis to find such a dataset, we create a function, `away_penalty`, which computes the distance of each point to some (user-specified) center point and returns a penalty based on a Gaussian with mean 0 and a user-specified standard deviation. To use this penalty with synthesis, we define a center and standard deviation (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+Our intended shape here, as can be seen above, is a somewhat randomly-distributed bunch of points, with absolutely no points found in the center of the distribution. To encourage metamer synthesis to find such a dataset, we create a function, `away_penalty`, which computes the distance of each point to some (user-specified) center point and returns a penalty based on a Gaussian with mean 0 and a user-specified standard deviation. To use this penalty with synthesis, we define a center and standard deviation (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def away_penalty(data, target_ctr, std):
@@ -250,19 +250,26 @@ def away_penalty(data, target_ctr, std):
     return torch.exp(-r.pow(2) / (2 * std**2)).mean()
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing these to different values!
 ctr = (50, 50)
 std = 5
 
 
-def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    away = away_penalty(x, ctr, std)
-    return range_penalty + away
+def away_penalty_center(x):
+    return away_penalty(x, ctr, std)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=1)
+met = po.Metamer(
+    data[0],
+    model,
+    penalty_function=[datasaurus_range, away_penalty_center],
+    penalty_lambda=1,
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

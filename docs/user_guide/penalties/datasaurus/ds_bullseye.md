@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.5
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_bullseye.ipynb`**!
 # bullseye
 
 In this notebook, we will create a datasaurus metamer shaped like a bullseye: two circles with the same center and different radii.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -241,7 +240,7 @@ Our intended shape here, as can be seen above, is two circles with identical cen
 - `circle_penalty` computes the distance of each point to some (user-specified) center point and returns the mean-squared error between that distance and a user-specified radius.
 - `bullseye_penalty` arbitrarily splits the points in half and calls `circle_penalty` twice, once for each data split and radius, returning the sum of these two penalties.
 
-To use this penalty with synthesis, we define the center and radii (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the center and radii (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def circle_penalty(data, target_ctr, target_r):
@@ -259,17 +258,24 @@ def bullseye_penalty(data, target_ctr, target_rs):
 
 # Try changing these to different values!
 ctr = (50, 50)
-radii = [20, 40]
+radii = (20, 40)
 
 
-def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    bullseye = bullseye_penalty(x, ctr, radii)
-    return range_penalty + bullseye
+def bullseye_penalty_center(x):
+    return bullseye_penalty(x, ctr, radii)
+
+
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.0005)
+met = po.Metamer(
+    data[0],
+    model,
+    penalty_function=[datasaurus_range, bullseye_penalty_center],
+    penalty_lambda=0.0005,
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```
