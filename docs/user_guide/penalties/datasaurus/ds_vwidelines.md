@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -305,6 +305,10 @@ def centroid_penalty(data, target_dist, nbr):
     return (dist - target_dist).pow(2).mean()
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing these to other values!
 x_vals = [30, 70]
 margin = 10
@@ -313,16 +317,25 @@ centroid_distance = 25
 neighborhood_size = 3
 
 
-def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    polygon = polygon_penalty(x, polygon_distance, neighborhood_size)
-    centroid = centroid_penalty(x, centroid_distance, neighborhood_size)
-    lines = vwidelines_penalty(x, x_vals, margin)
-    return range_penalty + lines + polygon + centroid
+def polygon(x):
+    return polygon_penalty(x, polygon_distance, neighborhood_size)
+
+
+def centroid(x):
+    return centroid_penalty(x, centroid_distance, neighborhood_size)
+
+
+def widelines(x):
+    return vwidelines_penalty(x, x_vals, margin)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.0005)
+met = po.Metamer(
+    data[0],
+    model,
+    penalty_function=[datasaurus_range, polygon, centroid, widelines],
+    penalty_lambda=0.0005,
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

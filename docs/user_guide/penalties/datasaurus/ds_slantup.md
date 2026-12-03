@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_slantup.ipynb`**!
 # slantup
 
 In this notebook, we will create a datasaurus metamer shaped like multiple lines running from the bottom left to the top right.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -285,19 +284,23 @@ def slant_penalty(data, slope, intercepts):
     return lines_penalty(data, intercepts, slope)
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing these to other values!
 slope = 1
 intercepts = [-20, -10, 0, 10, 20]
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    slantup = slant_penalty(x, slope, intercepts)
-    return range_penalty + slantup
+    return slant_penalty(x, slope, intercepts)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.001)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.001
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

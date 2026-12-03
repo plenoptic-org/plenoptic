@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_dots.ipynb`**!
 # dots
 
 In this notebook, we will create a datasaurus metamer with all the points concentrated in 9 small dots.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -262,6 +261,10 @@ def dots_penalty(data, target_ctrs):
     return torch.stack(errors).mean()
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Change these values to whatever you want! Using itertools.product here allows to
 # easily get all possible pairs of the values here.
 dot_ctrs = itertools.product(
@@ -271,13 +274,13 @@ dot_ctrs = torch.as_tensor(list(dot_ctrs))
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    dots = dots_penalty(x, dot_ctrs)
-    return range_penalty + dots
+    return dots_penalty(x, dot_ctrs)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.001)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.001
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

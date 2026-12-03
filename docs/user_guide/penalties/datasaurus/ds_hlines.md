@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_hlines.ipynb`**!
 # hlines
 
 In this notebook, we will create a datasaurus metamer shaped like multiple horizontal lines.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -284,18 +283,22 @@ def hlines_penalty(data, y_vals):
     return lines_penalty(data, intercepts, 0)
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing this to other values!
 y_vals = [10, 30, 50, 70, 90]
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    hlines = hlines_penalty(x, y_vals)
-    return range_penalty + hlines
+    return hlines_penalty(x, y_vals)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.0005)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.0005
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

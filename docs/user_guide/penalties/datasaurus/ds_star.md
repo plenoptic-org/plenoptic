@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -287,22 +287,23 @@ target_ctr = data[0].mean(-1)
 target_r = 40
 
 
-def range_penalty(x):
+def datasaurus_range(x):
     return po.regularize.penalize_range(x, (0, 100))
 
 
 def penalty(x):
-    star = star_penalty(x, target_ctr, target_r)
-    return range_penalty(x) + star
+    return star_penalty(x, target_ctr, target_r)
 
 
 # data[0] is the dinosaur
-met_star = po.Metamer(data[0], lambda x: x.mean(-1), penalty_function=penalty)
+met_star = po.Metamer(
+    data[0], lambda x: x.mean(-1), penalty_function=[datasaurus_range, penalty]
+)
 met_star.setup(
     initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS
 )
 met_star.synthesize(100, store_progress=True)
-met = po.Metamer(data[0], model, penalty_function=range_penalty)
+met = po.Metamer(data[0], model, penalty_function=datasaurus_range)
 met.setup(initial_image=met_star.metamer, optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

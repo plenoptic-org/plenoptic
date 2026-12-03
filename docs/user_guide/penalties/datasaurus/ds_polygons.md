@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_polygons.ipynb`**!
 # polygons
 
 In this notebook, we will create a datasaurus metamer not present in the original set, encouraging the dots to group themselves into little regular polygons.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -240,6 +239,10 @@ def polygon_penalty(data, target_dist, nbr):
     return (dist - target_dist).pow(2).mean()
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing these to other values!
 target_distance = 5
 neighborhood_size = 6
@@ -250,13 +253,13 @@ model = DatasaurusModel(data.shape[1], data.dtype)
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    polygon = polygon_penalty(x, target_distance, neighborhood_size)
-    return range_penalty + polygon
+    return polygon_penalty(x, target_distance, neighborhood_size)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.001)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.001
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```
