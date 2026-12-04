@@ -796,7 +796,6 @@ class TestValidate:
     def test_remove_grad(self, model):
         po.validate.validate_model(model, device=DEVICE)
 
-    # Penalty validation tests
     def test_validate_penalty_inputs(self):
         def bad_penalty(x, y):
             return (x - y).abs().sum()
@@ -1147,3 +1146,28 @@ class TestEqualityChecks:
     def test_device(self, einstein_img):
         with pytest.raises(ValueError, match="Different device"):
             _check_tensor_equality(einstein_img.to("cuda"), einstein_img.to("cpu"))
+
+    @pytest.mark.parametrize("position", [0, 1])
+    @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+    def test_scalar(self, position, dtype):
+        x = torch.as_tensor(0.1, dtype=torch.float64, device=DEVICE)
+        args = [x, x]
+        args[position] = 0.1
+        _check_tensor_equality(*args)
+
+    def test_both_scalars(self):
+        with pytest.raises(TypeError, match="At least one of x, y must be a Tensor"):
+            _check_tensor_equality(0.1, 0.1)
+
+    @pytest.mark.parametrize("position", [0, 1])
+    def test_nonnumeric(self, position):
+        x = torch.as_tensor(0.1, dtype=torch.float64, device=DEVICE)
+        args = [x, x]
+        args[position] = "hi"
+        if position == 0:
+            failed = "x"
+        elif position == 1:
+            failed = "y"
+        match_str = rf"{failed} is not a Tensor, float, or int"
+        with pytest.raises(TypeError, match=match_str):
+            _check_tensor_equality(*args)
