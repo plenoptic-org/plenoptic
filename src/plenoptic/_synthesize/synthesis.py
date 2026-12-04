@@ -719,13 +719,15 @@ class _OptimizedSynthesis(_Synthesis):
     Parameters
     ----------
     penalty_function
-            A function applied to the metamer during optimization, that returns
-            a scalar penalty to be minimized. By penalizing certain properties of
-            the image, like pixels values outside an allowed range, we can constrain
-            those image properties. See :ref:`metamer-nb` in the documentation for
-            details and examples.
+        A function applied to the metamer during optimization, that returns
+        a scalar penalty to be minimized, or a list of such functions. By penalizing
+        certain properties of the image, like pixels values outside an allowed range,
+        we can constrain those image properties. See :ref:`how-to-penalty` in the
+        documentation for details and examples.
     penalty_lambda
-        Weight of the penalty term. Must be non-negative.
+        Weight of the penalty term. Must be non-negative. If a single value, applies
+        equally to all penalty functions. If a list, must be of the same length as
+        ``penalty_function`` and will be multiplied in order.
     """
 
     def __init__(

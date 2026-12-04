@@ -463,7 +463,9 @@ def validate_penalty(
       of shape ``image_shape`` as input (``TypeError``).
 
     - Whether ``penalty_function`` returns a scalar when called with a tensor
-      of shape ``image_shape`` as input (``ValueError``).
+      of shape ``image_shape`` as input (``ValueError``). If ``penalty_function``
+      is a list or of type ``Penalties``, should return a scalar per function, i.e.,
+      ``output.numel() == len(penalty_function)``.
 
     - If ``penalty_function`` adds a gradient to an input tensor, which implies
       that learnable parameters are being used (``ValueError``).
