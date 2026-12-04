@@ -20,6 +20,6 @@ jobs:
         if [[ $plenoptic_version =~ "3.10" || $plenoptic_version =~ "3.11" ]]; then
             echo "We're still supporting python 3.10 and/or 3.11";
         else
-            echo "We're no longer supporting anything below 3.12, update TypeAlias to use new type statement and get working with autodoc-typehints: https://sphinx-autodoc-typehints.readthedocs.io/en/latest/typing.html#the-type-statement";
+            echo "We're no longer supporting anything below 3.12. See penalty_chain PR: update TypeAlias to use new type statement, add types for loss functions and pointwise nonlinearities, and get working with autodoc-typehints: https://sphinx-autodoc-typehints.readthedocs.io/en/latest/typing.html#the-type-statement";
             exit 1;
         fi
