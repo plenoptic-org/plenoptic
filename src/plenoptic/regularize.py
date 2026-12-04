@@ -96,7 +96,7 @@ class Penalties(torch.nn.Module):
         ``penalty_functions``, containing the names of each member of
         ``penalty_functions``. If ``None``, we grab the member's name using the
         ``__name__`` attribute (for functions) or ``__class__.__name__``
-        attribute (for :class:`torch.nn.Modules`). See Examples section.
+        attribute (for :class:`torch.nn.Module` objects). See Examples section.
 
     Raises
     ------
