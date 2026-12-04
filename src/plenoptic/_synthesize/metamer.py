@@ -16,9 +16,10 @@ import torch
 from torch import Tensor
 from tqdm.auto import tqdm
 
-from .. import loss, regularize
+from .. import loss
 from ..convergence import _coarse_to_fine_enough, _loss_convergence
 from ..process import signal
+from ..regularize import Penalties, PenaltyType, penalize_range
 from ..validate import (
     validate_coarse_to_fine,
     validate_input,
@@ -162,8 +163,7 @@ class Metamer(_OptimizedSynthesis):
         image: Tensor,
         model: torch.nn.Module,
         loss_function: Callable[[Tensor, Tensor], Tensor] = loss.mse,
-        penalty_function: list[Callable[[Tensor], Tensor]]
-        | Callable[[Tensor], Tensor] = regularize.penalize_range,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
         penalty_lambda: float | list[float] | Tensor = 0.1,
     ):
         super().__init__(
@@ -1522,7 +1522,7 @@ class MetamerCTF(Metamer):
         image: Tensor,
         model: torch.nn.Module,
         loss_function: Callable[[Tensor, Tensor], Tensor] = loss.mse,
-        penalty_function: Callable[[Tensor], Tensor] = regularize.penalize_range,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
         penalty_lambda: float = 0.1,
         coarse_to_fine: Literal["together", "separate"] = "together",
     ):

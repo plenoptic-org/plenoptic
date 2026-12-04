@@ -20,8 +20,8 @@ import torch
 from torch import Tensor
 from tqdm.auto import tqdm
 
-from .. import regularize
 from ..convergence import _loss_convergence
+from ..regularize import Penalties, PenaltyType, penalize_range
 from ..validate import validate_input, validate_metric, validate_penalty
 from .synthesis import _OptimizedSynthesis
 
@@ -187,7 +187,7 @@ class MADCompetition(_OptimizedSynthesis):
         reference_metric: torch.nn.Module | Callable[[Tensor, Tensor], Tensor],
         minmax: Literal["min", "max"],
         metric_tradeoff_lambda: float | None = None,
-        penalty_function: Callable[[Tensor], Tensor] = regularize.penalize_range,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
         penalty_lambda: float = 0.1,
     ):
         super().__init__(

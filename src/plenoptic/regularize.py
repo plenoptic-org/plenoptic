@@ -2,12 +2,14 @@
 # numpydoc ignore=ES01
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeAlias
 
 import torch
 from torch import Tensor
 
 __all__ = ["penalize_range", "Penalties"]
+PenaltyType: TypeAlias = Callable[[Tensor], Tensor]
+"""Function that accepts an n-dimensional Tensor and returns a scalar Tensor."""
 
 
 def __dir__() -> list[str]:
@@ -173,8 +175,7 @@ class Penalties(torch.nn.Module):
 
     def __init__(
         self,
-        penalty_functions: Callable[[Tensor], Tensor]
-        | list[Callable[[Tensor], Tensor]],
+        penalty_functions: PenaltyType | list[PenaltyType],
         names: None | list[str | None] = None,
     ):
         super().__init__()
@@ -265,6 +266,6 @@ class Penalties(torch.nn.Module):
         # numpydoc ignore=GL08
         return len(self.penalty_functions)
 
-    def __getitem__(self, i: int) -> Callable[[Tensor], Tensor]:  # noqa: D105
+    def __getitem__(self, i: int) -> PenaltyType:  # noqa: D105
         # numpydoc ignore=GL08
         return self.penalty_functions[i]

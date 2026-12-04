@@ -13,8 +13,8 @@ from collections.abc import Callable
 import torch
 from torch import Tensor
 
-from . import regularize
 from .loss import set_seed
+from .regularize import Penalties, PenaltyType
 
 __all__ = [
     "validate_input",
@@ -447,7 +447,7 @@ def validate_metric(
 
 
 def validate_penalty(
-    penalty_function: torch.nn.Module | Callable[[Tensor], Tensor],
+    penalty_function: PenaltyType | list[PenaltyType] | Penalties,
     penalty_lambda: None | Tensor = None,
     image_shape: tuple[int, int, int, int] | None = None,
     image_dtype: torch.dtype = torch.float32,
@@ -543,8 +543,8 @@ def validate_penalty(
     )
     # give it some variation in values
     test_img[..., ::2] = 0
-    if not isinstance(penalty_function, regularize.Penalties):
-        penalty_function = regularize.Penalties(penalty_function)
+    if not isinstance(penalty_function, Penalties):
+        penalty_function = Penalties(penalty_function)
     try:
         penalty = penalty_function(test_img)
     except TypeError:

@@ -16,8 +16,8 @@ from typing import Any, Literal
 import numpy as np
 import torch
 
-from .. import regularize
 from ..io import _parse_save_io_attr_name, examine_saved_synthesis
+from ..regularize import Penalties, PenaltyType, penalize_range
 from ..tensors import _check_tensor_equality, _warn_raise
 
 __all__ = []
@@ -44,7 +44,7 @@ def _get_name(x: object) -> str:
     """  # numpydoc ignore=ES01
     if x is None:
         return None
-    if isinstance(x, regularize.Penalties):
+    if isinstance(x, Penalties):
         # handle Penalties separately: return the names of its component penalty
         # functions
         return ",".join([_get_name(i) for i in x])
@@ -370,7 +370,7 @@ class _Synthesis(abc.ABC):
                     # Defining `penalize_range` is necessary for compatibility between
                     # old and new objects, see discussion in
                     # https://github.com/plenoptic-org/plenoptic/pull/383#discussion_r2709817411
-                    return regularize.penalize_range(img, allowed_range=allowed_range)
+                    return penalize_range(img, allowed_range=allowed_range)
 
                 tmp_dict["_penalty_function"] = (
                     _get_name(penalize_range),
@@ -730,9 +730,7 @@ class _OptimizedSynthesis(_Synthesis):
 
     def __init__(
         self,
-        penalty_function: Callable[
-            [torch.Tensor], torch.Tensor
-        ] = regularize.penalize_range,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
         penalty_lambda: float = 0.1,
     ):
         super().__init__()
@@ -744,8 +742,8 @@ class _OptimizedSynthesis(_Synthesis):
         self._optimizer = None
         self._current_loss = None
         self._current_penalty = None
-        if not isinstance(penalty_function, regularize.Penalties):
-            penalty_function = regularize.Penalties(penalty_function)
+        if not isinstance(penalty_function, Penalties):
+            penalty_function = Penalties(penalty_function)
         self._penalty_function = penalty_function
         # Initialize as float64 to avoid losing precision (standard python
         # floats are float64, see
