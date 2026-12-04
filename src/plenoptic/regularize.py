@@ -255,11 +255,14 @@ class Penalties(torch.nn.Module):
 
     def __repr__(self) -> str:  # noqa: D105
         # numpydoc ignore=GL08
-        repr_str = "[\n"
-        tab = "  "
-        for i, (pen, name) in enumerate(zip(self.penalty_functions, self.names)):
-            repr_str += f"{tab}{i}: {name},\n"
-        repr_str += "]"
+        if len(self.names) > 1:
+            repr_str = "[\n"
+            tab = "  "
+            for i, (pen, name) in enumerate(zip(self.penalty_functions, self.names)):
+                repr_str += f"{tab}{i}: {name},\n"
+            repr_str += "]"
+        else:
+            repr_str = self.names[0]
         return repr_str
 
     def __len__(self) -> int:  # noqa: D105

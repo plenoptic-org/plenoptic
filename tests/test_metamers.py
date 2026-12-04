@@ -116,7 +116,10 @@ class TestMetamers:
                 penalty_lambda = 0.5
                 expectation = pytest.raises(
                     ValueError,
-                    match=("Saved and initialized penalty_lambda are different"),
+                    match=(
+                        "Saved and initialized attribute penalty_lambda have different "
+                        "values"
+                    ),
                 )
             elif fail == "dtype":
                 einstein_img = einstein_img.to(torch.float64)
@@ -1343,7 +1346,7 @@ class TestMetamers:
             pytest.warns(UserWarning, match=txt2),
         ):
             met.load(old_met, map_location=DEVICE)
-        assert met.penalties.shape == met.losses.shape
+        assert len(met.penalties) == len(met.losses)
         # because this one is computed on the fly, for current penalty
         prog = met.get_progress(-1)
         assert not torch.isnan(prog["penalties"])
@@ -1394,9 +1397,9 @@ class TestMetamers:
         else:
             assert met.loss_function == po.loss.mse
         if attr == "penalty":
-            assert met.penalty_function != po.regularize.penalize_range
+            assert met.penalty_function[0] != po.regularize.penalize_range
         else:
-            assert met.penalty_function == po.regularize.penalize_range
+            assert met.penalty_function[0] == po.regularize.penalize_range
         if attr == "model":
             assert met.model.__class__ != po.models.Gaussian
         else:
@@ -1507,7 +1510,7 @@ class TestMetamers:
             assert len(record) == 8
             errors = [
                 ("attribute image", tensor_problem),
-                ("penalty_lambda", False),
+                ("attribute penalty_lambda", "values"),
                 ("loss_function output", "values"),
                 ("penalty_function output", "values"),
                 ("model output", "shape"),
@@ -1516,20 +1519,15 @@ class TestMetamers:
                 ("model", "names"),
             ]
             for rec, (attr, err) in zip(record, errors):
-                if not err:
-                    assert rec.message.args[0].startswith(
-                        f"Saved and initialized {attr} are different"
-                    )
-                else:
-                    assert rec.message.args[0].startswith(
-                        f"Saved and initialized {attr} have different {err}"
-                    )
+                assert rec.message.args[0].startswith(
+                    f"Saved and initialized {attr} have different {err}"
+                )
         # image and penalty_lambda, the non-callables, are set to the saved values
         assert torch.equal(met.image, einstein_img)
         assert met.penalty_lambda == 0.1
         # all the callables are set to the initialized values
         assert met.loss_function == po.loss.l2_norm
-        assert met.penalty_function == penalty
+        assert met.penalty_function[0] == penalty
         assert met.model.__class__ == po.models.OnOff
 
     @pytest.mark.parametrize(
@@ -1629,7 +1627,7 @@ class TestMetamers:
         )
         met.setup(optimizer=optim)
         met.synthesize(10, store_progress=True)
-        met_loss = met.losses - met.penalty_lambda * met.penalties
+        met_loss = met.losses - (met.penalty_lambda * met.penalties).sum(1)
         saved_rep = torch.func.vmap(model.forward)(met.saved_metamer.to(DEVICE))
         model_loss = torch.func.vmap(met.loss_function, (0, None))(
             saved_rep, met.target_representation
@@ -1654,10 +1652,7 @@ class TestMetamers:
             kwargs["penalty_function"] = functools.partial(
                 po.regularize.penalize_range, allowed_range=(0.5, 1)
             )
-            penalty_str = (
-                r"functools.partial\(<function penalize_range at [0-9a-z]+?"
-                r">, allowed_range=\(0.5, 1\)\)"
-            )
+            penalty_str = "partial"
         elif func_type == "local_def":
 
             def loss(*args):
@@ -1683,7 +1678,7 @@ class TestMetamers:
             r"Metamer\(\n  image = torch.Size\(\[1, 1, 256, 256\]\) "
             rf"\(torch.float32\),\n  model = {model_str},\n  "
             rf"loss_function = {loss_str},\n  penalty_function = "
-            rf"{penalty_str},\n  penalty_lambda = 0.1,\n\)"
+            rf"{penalty_str},\n  penalty_lambda = tensor\(0.1000\),\n\)"
         )
         assert repr(met) == str(met)
         assert re.match(expected_str, repr(met))
@@ -1710,7 +1705,7 @@ class TestMetamers:
             r"MetamerCTF\(\n  image = torch.Size\(\[1, 1, 256, 256\]\) "
             rf"\(torch.float32\),\n  model = {model_str},\n  "
             r"loss_function = mse,\n  penalty_function = "
-            r"penalize_range,\n  penalty_lambda = 0.1,\n  "
+            r"penalize_range,\n  penalty_lambda = tensor\(0.1000\),\n  "
             rf"coarse_to_fine = '{ctf}',\n\)"
         )
         assert repr(met) == str(met)

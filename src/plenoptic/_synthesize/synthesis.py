@@ -380,7 +380,8 @@ class _Synthesis(abc.ABC):
                 range_penalty_lambda = tmp_dict.pop("_range_penalty_lambda", 0.1)
                 tmp_dict["_penalty_lambda"] = range_penalty_lambda
                 tmp_dict["_current_penalty"] = None
-                tmp_dict["_penalties"] = [torch.nan] * len(tmp_dict["_losses"])
+                penalties = [torch.as_tensor([torch.nan])] * len(tmp_dict["_losses"])
+                tmp_dict["_penalties"] = penalties
                 warnings.warn(
                     "The saved object was saved before penalty_function and "
                     "penalty_lambda existed and will not be compatible with future "
@@ -396,7 +397,8 @@ class _Synthesis(abc.ABC):
                 # in PR #425, we added the ability to track penalties over time. If
                 # objects were saved before that, we don't have that info.
                 tmp_dict["_current_penalty"] = None
-                tmp_dict["_penalties"] = [torch.nan] * len(tmp_dict["_losses"])
+                penalties = [torch.as_tensor([torch.nan])] * len(tmp_dict["_losses"])
+                tmp_dict["_penalties"] = penalties
                 warnings.warn(
                     "The saved object was saved after penalty_function "
                     "existed but before penalties were tracked over time."

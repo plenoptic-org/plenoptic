@@ -186,7 +186,10 @@ class TestMAD:
                 penalty_lambda = 0.5
                 expectation = pytest.raises(
                     ValueError,
-                    match=("Saved and initialized penalty_lambda are different"),
+                    match=(
+                        "Saved and initialized attribute penalty_lambda have different "
+                        "values"
+                    ),
                 )
             mad_copy = po.MADCompetition(
                 curie_img,
@@ -1285,9 +1288,9 @@ class TestMAD:
         else:
             assert mad.reference_metric == po.metric.mse
         if attr == "penalty_function":
-            assert mad.penalty_function != po.regularize.penalize_range
+            assert mad.penalty_function[0] != po.regularize.penalize_range
         else:
-            assert mad.penalty_function == po.regularize.penalize_range
+            assert mad.penalty_function[0] == po.regularize.penalize_range
 
     @pytest.mark.parametrize(
         "attr", ["optimized_metric", "reference_metric", "penalty_function"]
@@ -1389,7 +1392,7 @@ class TestMAD:
             errors = [
                 ("attribute image", tensor_problem),
                 ("metric_tradeoff_lambda", False),
-                ("penalty_lambda", False),
+                ("attribute penalty_lambda", "values"),
                 ("minmax", False),
                 ("optimized_metric output", "values"),
                 ("reference_metric output", "values"),
@@ -1416,7 +1419,7 @@ class TestMAD:
         # all the callables are set to the initialized values
         assert mad.optimized_metric == po.metric.mse
         assert mad.reference_metric == test_metric.nlpd
-        assert mad.penalty_function == penalty
+        assert mad.penalty_function[0] == penalty
 
     @pytest.mark.filterwarnings("ignore:Image range falls outside:UserWarning")
     def test_raise_on_checks_dtype_error(
@@ -1481,10 +1484,7 @@ class TestMAD:
             kwargs["penalty_function"] = functools.partial(
                 po.regularize.penalize_range, allowed_range=(0.5, 1)
             )
-            penalty_str = (
-                r"functools.partial\(<function penalize_range at [0-9a-z]+?>"
-                r", allowed_range=\(0.5, 1\)\)"
-            )
+            penalty_str = "partial"
             other_metric_str = "l2_norm"
         elif func_type == "local_def":
             kwargs[f"{which_metric}_metric"] = dis_ssim
@@ -1509,7 +1509,7 @@ class TestMAD:
             rf"\(torch.float32\),\n  optimized_metric = {opt_str},\n  "
             rf"reference_metric = {ref_str},\n  minmax = '{minmax}',\n  "
             rf"metric_tradeoff_lambda = 1,\n  penalty_function = "
-            rf"{penalty_str},\n  penalty_lambda = 0.1,\n\)"
+            rf"{penalty_str},\n  penalty_lambda = tensor\(0.1000\),\n\)"
         )
         assert repr(mad) == str(mad)
         assert re.match(expected_str, repr(mad))
