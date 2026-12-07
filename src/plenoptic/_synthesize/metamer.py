@@ -825,7 +825,7 @@ class Metamer(_OptimizedSynthesis):
         self._losses.append(loss)
         # ... grab the first one. This also allows the stored penalty to line up with
         # penalty_function(saved_metamer)
-        self._penalties.append(self._penalty_tmp[0].detach())
+        self._penalties.append(self._penalty_tmp[0].detach().to("cpu"))
 
         grad_norm = torch.linalg.vector_norm(
             self.metamer.grad.data, ord=2, dim=None
@@ -1867,7 +1867,7 @@ class MetamerCTF(Metamer):
 
         self._scales_loss.append(loss)
         self._losses.append(overall_loss)
-        self._penalties.append(self._penalty_tmp[0].detach())
+        self._penalties.append(self._penalty_tmp[0].detach().to("cpu"))
 
         grad_norm = torch.linalg.vector_norm(self.metamer.grad.data, ord=2, dim=None)
         self._gradient_norm.append(grad_norm.item())

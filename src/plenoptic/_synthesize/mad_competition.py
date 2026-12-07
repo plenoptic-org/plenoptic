@@ -895,7 +895,7 @@ class MADCompetition(_OptimizedSynthesis):
         self._losses.append(loss)
         # ... grab the first one. This also allows the stored penalty to line up with
         # penalty_function(saved_mad_image). (and same for metrics)
-        self._penalties.append(self._penalty_tmp[0].detach())
+        self._penalties.append(self._penalty_tmp[0].detach().to("cpu"))
         self._reference_metric_loss.append(self._reference_metric_tmp[0])
         self._optimized_metric_loss.append(self._optimized_metric_tmp[0])
 
