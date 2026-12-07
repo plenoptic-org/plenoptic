@@ -549,29 +549,28 @@ def validate_penalty(
         penalty_function = Penalties(penalty_function)
     try:
         penalty = penalty_function(test_img)
-    except TypeError:
-        raise TypeError(
-            "penalty_function should be callable and accept a tensor as input"
-        )
+    except TypeError as e:
+        if "Each component of Penalties must return a Tensor" in e.args[0]:
+            raise ValueError(
+                "penalty_function does not return a torch.Tensor object -- are you sure"
+                " all computations are performed using torch?"
+            )
+        else:
+            raise TypeError(
+                "penalty_function should be callable and accept a tensor as input"
+            )
     except ValueError:
         raise ValueError("Each penalty_function must return a single scalar value!")
-    try:
-        if penalty.requires_grad:
-            raise ValueError(
-                "penalty_function adds gradient to input, it is using learnable"
-                " parameters. This might happen if a Module is used inside"
-                " penalty_function. Try calling plenoptic.remove_grad()"
-                " on it."
-            )
-    # in particular, numpy arrays lack requires_grad attribute
-    except AttributeError:
+    if penalty.requires_grad:
         raise ValueError(
-            "penalty_function does not return a torch.Tensor object -- are you sure"
-            " all computations are performed using torch?"
+            "penalty_function adds gradient to input, it is using learnable"
+            " parameters. This might happen if a Module is used inside"
+            " penalty_function. Try calling plenoptic.remove_grad()"
+            " on it."
         )
     if penalty.numel() != len(penalty_function):
         raise ValueError(
-            "Each penalty_function should return a single scalar value but"
+            "Each penalty_function must return a single scalar value but"
             f" output had {penalty.numel()} elements and consists of "
             f"{len(penalty_function)=} functions!"
         )

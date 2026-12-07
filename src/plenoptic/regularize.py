@@ -85,6 +85,9 @@ class Penalties(torch.nn.Module):
     with specified ``penalty_functions``. Users only need to construct it
     themselves if they wish to set ``names``.
 
+    This object performs some minor validation, but the main validation happens
+    in :func:`~plenoptic.validate.validate_penalty`.
+
     Parameters
     ----------
     penalty_functions
@@ -223,7 +226,11 @@ class Penalties(torch.nn.Module):
         ------
         ValueError
             If unable to stack together returned values from component penalty
-            functions, which generally means that they are not returning scalars.
+            functions because they're different shapes, which generally means
+            that they are not returning scalars.
+        TypeError
+            If unable to stack together values from component penalty functions
+            because at least one is not a Tensor.
 
         Examples
         --------
@@ -252,6 +259,12 @@ class Penalties(torch.nn.Module):
             if "stack expects each tensor to be equal size" in e.args[0]:
                 msg = "Each component of Penalties must return a scalar!"
                 raise ValueError(msg) from e
+            raise e
+        except TypeError as e:
+            if "expected Tensor" in e.args[0]:
+                msg = "Each component of Penalties must return a Tensor!"
+                raise TypeError(msg) from e
+            raise e
 
     def __repr__(self) -> str:  # noqa: D105
         # numpydoc ignore=GL08
