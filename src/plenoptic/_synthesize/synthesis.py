@@ -568,8 +568,15 @@ class _Synthesis(abc.ABC):
                             raise_on_checks,
                         )
                     continue
-                # if init_attr is None, then we haven't set it yet, so we set the saved
-                # tuple as the attribute, and handle this later
+                # if init_attr is None, then we haven't set it yet, so we set
+                # the saved tuple as the attribute, and handle this later.
+
+            # PR #511 (release 2.2.0) changed how we store penalties from floats
+            # to tensors, so ensure that these are tensors as needed.
+            if k == "_penalties" and not isinstance(v[0], torch.Tensor):
+                v = [torch.as_tensor(v_) for v_ in v]
+            elif k == "_current_penalty" and not isinstance(v, torch.Tensor):
+                v = torch.as_tensor(v)
             setattr(self, k, v)
         setup_attrs = []
         optim = tmp_dict.get("_optimizer", None)
