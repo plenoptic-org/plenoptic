@@ -1572,7 +1572,6 @@ class TestMAD:
     def test_load_multiple_penalties(
         self,
         einstein_img,
-        ctf,
         input_type,
         penalty_module_one,
         penalty_module_two,
