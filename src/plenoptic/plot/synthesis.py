@@ -245,12 +245,12 @@ def synthesis_loss(
         if hasattr(ax, "__iter__"):
             raise ValueError("if synthesis_object is a Metamer, ax cannot be a list!")
         penalty = (synthesis_object.penalty_lambda * synthesis_object.penalties).sum(1)
-        met_loss = synthesis_object.losses - to_numpy(penalty)
+        met_loss = to_numpy(synthesis_object.losses - penalty)
         ax.plot(met_loss, label="metamer loss", **kwargs)
         this_penalty = (synthesis_object.penalty_lambda * progress["penalties"]).sum()
         ax.scatter(
             progress["iteration"],
-            progress["losses"] - to_numpy(this_penalty),
+            to_numpy(progress["losses"] - this_penalty),
             c="r",
         )
         ax.set(xlabel="Synthesis iteration", ylabel="Loss", yscale="log")
