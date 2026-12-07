@@ -1,3 +1,4 @@
+import re
 from collections import OrderedDict
 from contextlib import nullcontext as does_not_raise
 from math import pi
@@ -20,6 +21,21 @@ from plenoptic.tensors import _check_tensor_equality
 @pytest.fixture()
 def folder_with_no_images():
     return po.data.fetch_data("portilla_simoncelli_test_vectors.tar.gz")
+
+
+class PenaltyModule(torch.nn.Module):
+    def __init__(self, std=31, pad_mode="reflect", wrong_shape=False):
+        super().__init__()
+        self.model = po.models.Gaussian(std, pad_mode=pad_mode, cache_filt=True)
+        po.remove_grad(self.model)
+        self.wrong_shape = wrong_shape
+        self.eval()
+
+    def forward(self, x):
+        rep = self.model(x).mean()
+        if self.wrong_shape:
+            rep = rep.repeat(2)
+        return rep
 
 
 class TestData:
@@ -1171,3 +1187,104 @@ class TestEqualityChecks:
         match_str = rf"{failed} is not a Tensor, float, or int"
         with pytest.raises(TypeError, match=match_str):
             _check_tensor_equality(*args)
+
+
+class TestPenalties:
+    @pytest.fixture()
+    def penalty_module_one(self):
+        return PenaltyModule()
+
+    @pytest.fixture()
+    def penalty_module_two(self):
+        return PenaltyModule(15, "circular")
+
+    @pytest.fixture()
+    def penalty_module_wrong_shape(self):
+        return PenaltyModule(wrong_shape=True)
+
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
+    def test_Penalties_to(self, penalty_module_one):
+        img = torch.randn((1, 1, 32, 32), device="cpu")
+        p = po.regularize.Penalties(penalty_module_one)
+        p(img)
+        img = img.to("cuda")
+        with pytest.raises(
+            RuntimeError, match=r"Input type \(torch.cuda.FloatTensor\)"
+        ):
+            p(img)
+        p.to("cuda")
+        p(img)
+
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
+    def test_Penalties_multi_modules_to(self, penalty_module_one, penalty_module_two):
+        img = torch.randn((1, 1, 32, 32), device="cpu")
+        p = po.regularize.Penalties([penalty_module_one, penalty_module_two])
+        p(img)
+        img = img.to("cuda")
+        with pytest.raises(
+            RuntimeError, match=r"Input type \(torch.cuda.FloatTensor\)"
+        ):
+            p(img)
+        p.to("cuda")
+        p(img)
+
+    def test_Penalties_multi_modules(
+        self, penalty_module_one, penalty_module_two, einstein_img
+    ):
+        # check that these give different values, which means we are properly
+        # tracking the two instances.
+        p = po.regularize.Penalties([penalty_module_one, penalty_module_two])
+        pvals = p(einstein_img)
+        assert not torch.allclose(pvals.diff(), torch.as_tensor([0.0]))
+
+    def test_Penalties_one_value_list(self, einstein_img):
+        p_list = po.regularize.Penalties([po.regularize.penalize_range])
+        p = po.regularize.Penalties(po.regularize.penalize_range)
+        torch.testing.assert_close(p_list(einstein_img), p(einstein_img))
+        assert p.names == p_list.names
+        assert p.penalty_functions == p_list.penalty_functions
+
+    def test_Penalties_init_names_errors(self):
+        with pytest.raises(ValueError, match="penalty_functions and names must have"):
+            po.regularize.Penalties(po.regularize.penalize_range, ["hi", "there"])
+        with pytest.raises(ValueError, match="penalty_functions and names must have"):
+            po.regularize.Penalties(
+                [po.regularize.penalize_range, po.regularize.penalize_range], ["hi"]
+            )
+
+    def test_Penalties_init_names(self):
+        p = po.regularize.Penalties(po.regularize.penalize_range)
+        expected_str = "penalize_range"
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties(po.regularize.penalize_range, ["hi"])
+        expected_str = "hi"
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties([po.regularize.penalize_range], ["hi"])
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties(
+            [po.regularize.penalize_range, po.regularize.penalize_range],
+            ["hi", "there"],
+        )
+        expected_str = r"\[\n  0: hi,\n  1: there,\n\]"
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties(
+            [po.regularize.penalize_range, po.regularize.penalize_range], ["hi", None]
+        )
+        expected_str = r"\[\n  0: hi,\n  1: penalize_range,\n\]"
+        assert re.match(expected_str, repr(p))
+
+    def test_Penalties_validate_wrong_shape(self, penalty_module_wrong_shape):
+        # can't catch this at init, but validate will
+        p = po.regularize.Penalties(penalty_module_wrong_shape)
+        match_str = "Each penalty_function should return a single scalar"
+        with pytest.raises(ValueError, match=match_str):
+            po.validate.validate_penalty(p)
+
+    def test_Penalties_wrong_shape_multi_modules(
+        self, penalty_module_wrong_shape, penalty_module_one, einstein_img
+    ):
+        # can't catch this at init, but can at forward
+        p = po.regularize.Penalties([penalty_module_one, penalty_module_wrong_shape])
+        match_str = "Each component of Penalties must return a scalar"
+        with pytest.raises(ValueError, match=match_str):
+            p(einstein_img)
