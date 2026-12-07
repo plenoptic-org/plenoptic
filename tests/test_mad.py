@@ -1529,3 +1529,124 @@ class TestMAD:
             FutureWarning, match="The saved object was saved with plenoptic 2.1.0"
         ):
             mad.load(po.data.fetch_data("example_mad-cuda-old.pt"), map_location=DEVICE)
+
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
+    @pytest.mark.parametrize("penalty_lambda", [None, 0.1, torch.as_tensor(0.1)])
+    def test_lambda_init_device(self, einstein_img, penalty_lambda):
+        mad = po.MADCompetition(
+            einstein_img,
+            po.loss.mse,
+            dis_ssim,
+            "max",
+            1e6,
+            penalty_lambda=penalty_lambda,
+        )
+        assert mad.image.device == mad.penalty_lambda.device
+
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
+    def test_double_penalty(self, einstein_img):
+        single_mad = po.MADCompetition(
+            einstein_img, po.loss.mse, dis_ssim, "max", 1e6, penalty_lambda=0.2
+        )
+        po.set_seed(0)
+        single_mad.synthesize(5)
+        pen = [po.regularize.penalize_range, po.regularize.penalize_range]
+        double_mad = po.MADCompetition(
+            einstein_img,
+            po.loss.mse,
+            dis_ssim,
+            "max",
+            1e6,
+            penalty_function=pen,
+            penalty_lambda=0.1,
+        )
+        po.set_seed(0)
+        double_mad.synthesize(5)
+        assert torch.all(double_mad.mad_image == single_mad.mad_image)
+        assert torch.all(
+            double_mad.penalties.mean(1, keepdim=True) == single_mad.penalties
+        )
+        assert torch.all(double_mad.losses == single_mad.losses)
+
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    def test_load_multiple_penalties(
+        self,
+        einstein_img,
+        ctf,
+        input_type,
+        penalty_module_one,
+        penalty_module_two,
+        tmp_path,
+    ):
+        if input_type == "funcs":
+            p1 = po.regularize.penalize_range
+            p2 = lambda x: po.regularize.penalize_range(x, (0.2, 0.8))  # noqa: E731
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+        elif input_type == "mixed":
+            p1 = po.regularize.penalize_range
+            p2 = penalty_module_two
+
+        mad = po.MADCompetition(
+            einstein_img,
+            po.loss.mse,
+            po.loss.l2_norm,
+            "max",
+            1,
+            penalty_function=[p1, p2],
+        )
+        mad.synthesize(5)
+        mad.save(tmp_path / "mad_load_multiple_penalties.pt")
+        mad_copy = po.MADCompetition(
+            einstein_img,
+            po.loss.mse,
+            po.loss.l2_norm,
+            "max",
+            1,
+            penalty_function=[p1, p2],
+        )
+        mad_copy.load(tmp_path / "mad_load_multiple_penalties.pt")
+        for i in range(5):
+            img = torch.rand_like(mad.image)
+            assert torch.all(
+                mad.penalty_function(img) == mad_copy.penalty_function(img)
+            )
+
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    def test_load_multiple_penalties_fail(
+        self, einstein_img, input_type, penalty_module_one, penalty_module_two, tmp_path
+    ):
+        if input_type == "funcs":
+            p1 = po.regularize.penalize_range
+            p2 = lambda x: po.regularize.penalize_range(x, (0.2, 0.8))  # noqa: E731
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+        elif input_type == "mixed":
+            p1 = po.regularize.penalize_range
+            p2 = penalty_module_two
+
+        mad = po.MADCompetition(
+            einstein_img,
+            po.loss.mse,
+            po.loss.l2_norm,
+            "max",
+            1,
+            penalty_function=[p1, p2],
+        )
+        mad.synthesize(5)
+        mad.save(tmp_path / "mad_load_multiple_penalties.pt")
+        mad_copy = po.MADCompetition(
+            einstein_img,
+            po.loss.mse,
+            po.loss.l2_norm,
+            "max",
+            1,
+            penalty_function=[p1, p1],
+        )
+        match_str = (
+            "Saved and initialized penalty_function output have different values"
+        )
+        with pytest.raises(ValueError, match=match_str):
+            mad_copy.load(tmp_path / "mad_load_multiple_penalties.pt")

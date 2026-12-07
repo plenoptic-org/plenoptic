@@ -13,7 +13,7 @@ from numpy.random import randint
 from skimage import color
 
 import plenoptic as po
-from conftest import DEVICE, IMG_DIR
+from conftest import DEVICE, IMG_DIR, PenaltyModule
 from plenoptic.tensors import _check_tensor_equality
 
 
@@ -21,21 +21,6 @@ from plenoptic.tensors import _check_tensor_equality
 @pytest.fixture()
 def folder_with_no_images():
     return po.data.fetch_data("portilla_simoncelli_test_vectors.tar.gz")
-
-
-class PenaltyModule(torch.nn.Module):
-    def __init__(self, std=31, pad_mode="reflect", wrong_shape=False):
-        super().__init__()
-        self.model = po.models.Gaussian(std, pad_mode=pad_mode, cache_filt=True)
-        po.remove_grad(self.model)
-        self.wrong_shape = wrong_shape
-        self.eval()
-
-    def forward(self, x):
-        rep = self.model(x).mean()
-        if self.wrong_shape:
-            rep = rep.repeat(2)
-        return rep
 
 
 class TestData:
@@ -1115,18 +1100,6 @@ class TestEqualityChecks:
 
 
 class TestPenalties:
-    @pytest.fixture()
-    def penalty_module_one(self):
-        return PenaltyModule().to(DEVICE)
-
-    @pytest.fixture()
-    def penalty_module_two(self):
-        return PenaltyModule(15, "circular").to(DEVICE)
-
-    @pytest.fixture()
-    def penalty_module_wrong_shape(self):
-        return PenaltyModule(wrong_shape=True).to(DEVICE)
-
     @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
     def test_Penalties_to(self):
         img = torch.randn((1, 1, 32, 32), device="cpu")
