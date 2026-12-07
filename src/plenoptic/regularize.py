@@ -62,9 +62,9 @@ def penalize_range(
     >>> met_custom = po.Metamer(img, model, penalty_function=custom_range)
     >>> # Compare the value of the penalties
     >>> met_default.penalty_function(img)
-    tensor(0.)
+    tensor([0.])
     >>> met_custom.penalty_function(img)
-    tensor(49.3881)
+    tensor([49.3881])
     """
     # Using clip like this is equivalent to using boolean indexing (e.g.,
     # img[img < allowed_range[0]]) but much faster
@@ -118,9 +118,7 @@ class Penalties(torch.nn.Module):
     >>> penalties(img)
     tensor([37770.3047])
     >>> penalties
-    [
-      0: penalize_range,
-    ]
+    penalize_range
 
     We can grab names from the object automatically, but this is not always
     informative, e.g., if you use a ``lambda`` function. In that case, you can
@@ -128,14 +126,10 @@ class Penalties(torch.nn.Module):
 
     >>> penalty_func = lambda x: po.regularize.penalize_range(x, (-1, 0))
     >>> po.regularize.Penalties(penalty_func)
-    [
-      0: <lambda>,
-    ]
+    <lambda>
     >>> names = "encourage negative range"
     >>> po.regularize.Penalties(penalty_func, names=names)
-    [
-      0: encourage negative range,
-    ]
+    encourage negative range
 
     When multiple ``penalty_functions`` are specified, names can be a list of
     mixed names and ``None``, and we will automatically grab object names for

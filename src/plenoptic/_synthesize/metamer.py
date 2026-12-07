@@ -597,8 +597,8 @@ class Metamer(_OptimizedSynthesis):
 
         >>> penalty = met.penalty_function(rand_img)
         >>> penalty
-        tensor(11006.5293)
-        >>> loss + met.penalty_lambda * penalty
+        tensor([11006.5293])
+        >>> loss + (met.penalty_lambda * penalty).sum()
         tensor(1100.9663)
         """
         loss, penalty = self._objective_function(
@@ -702,7 +702,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(0)
         {'losses': tensor(0.0194),
         'iteration': 0,
-        'penalties': tensor(0.),
+        'penalties': tensor([0.]),
         'pixel_change_norm': tensor(2.5326),
         'gradient_norm': tensor(0.0010)}
 
@@ -711,7 +711,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-1)
         {'losses': tensor(0.0132),
         'iteration': 5,
-        'penalties': tensor(0.0174),
+        'penalties': tensor([0.0174]),
         'pixel_change_norm': None,
         'gradient_norm': None}
 
@@ -720,7 +720,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-2)
         {'losses': tensor(0.0145),
         'iteration': 4,
-        'penalties': tensor(0.0180),
+        'penalties': tensor([0.0180]),
         'pixel_change_norm': tensor(2.2698),
         'gradient_norm': tensor(0.0268)}
 
@@ -732,7 +732,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-1)
         {'losses': tensor(0.0124),
         'iteration': 5,
-        'penalties': tensor(0.0168),
+        'penalties': tensor([0.0168]),
         'pixel_change_norm': None,
         'gradient_norm': None,
         'saved_metamer': tensor([[[[0.4554, ...]]]], grad_fn=<SelectBackward0>),
@@ -750,7 +750,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-3)
         {'losses': tensor(0.0152),
         'iteration': 3,
-        'penalties': tensor(0.0182),
+        'penalties': tensor([0.0182]),
         'pixel_change_norm': tensor(2.3592),
         'gradient_norm': tensor(0.0269),
         'saved_metamer': tensor([[[[0.8532, ...]]]], grad_fn=<SelectBackward0>),
@@ -762,7 +762,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-3, iteration_selection="floor")
         {'losses': tensor(0.0152),
         'iteration': 3,
-        'penalties': tensor(0.0182),
+        'penalties': tensor([0.0182]),
         'pixel_change_norm': tensor(2.3592),
         'gradient_norm': tensor(0.0269),
         'saved_metamer': tensor([[[[ 0.8730, ...]]]], grad_fn=<SelectBackward0>),
@@ -825,7 +825,7 @@ class Metamer(_OptimizedSynthesis):
         self._losses.append(loss)
         # ... grab the first one. This also allows the stored penalty to line up with
         # penalty_function(saved_metamer)
-        self._penalties.append(self._penalty_tmp[0])
+        self._penalties.append(self._penalty_tmp[0].detach())
 
         grad_norm = torch.linalg.vector_norm(
             self.metamer.grad.data, ord=2, dim=None
@@ -1867,7 +1867,7 @@ class MetamerCTF(Metamer):
 
         self._scales_loss.append(loss)
         self._losses.append(overall_loss)
-        self._penalties.append(self._penalty_tmp[0])
+        self._penalties.append(self._penalty_tmp[0].detach())
 
         grad_norm = torch.linalg.vector_norm(self.metamer.grad.data, ord=2, dim=None)
         self._gradient_norm.append(grad_norm.item())

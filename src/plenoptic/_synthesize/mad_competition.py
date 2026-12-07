@@ -630,11 +630,11 @@ class MADCompetition(_OptimizedSynthesis):
         >>> init_ref_loss = mad.reference_metric_loss[0]
         >>> penalty = mad.penalties[-1]
         >>> opt_loss, ref_loss, penalty
-        (tensor(0.7615), tensor(0.0187), tensor(2.2383))
+        (tensor(0.7615), tensor(0.0187), tensor([2.2383]))
         >>> # We maximize opt_loss by minizimizing its negative
         >>> opt_comp = {"min": 1, "max": -1}[mad.minmax] * opt_loss
         >>> ref_comp = mad.metric_tradeoff_lambda * (ref_loss - init_ref_loss).pow(2)
-        >>> penalty_comp = mad.penalty_lambda * penalty
+        >>> penalty_comp = (mad.penalty_lambda * penalty).sum()
         >>> opt_comp + ref_comp + penalty_comp
         tensor(-0.5369)
         >>> mad.objective_function()
@@ -746,7 +746,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(0)
         {'losses': tensor(-0.0142),
         'iteration': 0,
-        'penalties': tensor(5.8395),
+        'penalties': tensor([5.8395]),
         'pixel_change_norm': tensor(2.5577),
         'gradient_norm': tensor(0.4831),
         'reference_metric_loss': tensor(0.0100),
@@ -757,7 +757,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-1)
         {'losses': tensor(-0.5369),
         'iteration': 5,
-        'penalties': tensor(2.2383),
+        'penalties': tensor([2.2383]),
         'pixel_change_norm': None,
         'gradient_norm': None,
         'reference_metric_loss': tensor(0.0187),
@@ -768,7 +768,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-2)
         {'losses': tensor(-0.4603),
         'iteration': 4,
-        'penalties': tensor(2.7274),
+        'penalties': tensor([2.7274]),
         'pixel_change_norm': tensor(2.4336),
         'gradient_norm': tensor(0.3309),
         'reference_metric_loss': tensor(0.0167),
@@ -782,7 +782,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-1)
         {'losses': tensor(-0.5298),
         'iteration': 5,
-        'penalties': tensor(2.3197),
+        'penalties': tensor([2.3197]),
         'pixel_change_norm': None,
         'gradient_norm': None,
         'reference_metric_loss': tensor(0.0187),
@@ -804,7 +804,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-3)
         {'losses': tensor(-0.3482),
         'iteration': 3,
-        'penalties': tensor(3.5309),
+        'penalties': tensor([3.5309]),
         'pixel_change_norm': tensor(2.4719),
         'gradient_norm': tensor(0.3763),
         'reference_metric_loss': tensor(0.0147),
@@ -818,7 +818,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-3, iteration_selection="floor")
         {'losses': tensor(-0.3482),
         'iteration': 3,
-        'penalties': tensor(3.5309),
+        'penalties': tensor([3.5309]),
         'pixel_change_norm': tensor(2.4719),
         'gradient_norm': tensor(0.3763),
         'reference_metric_loss': tensor(0.0147),
@@ -895,7 +895,7 @@ class MADCompetition(_OptimizedSynthesis):
         self._losses.append(loss)
         # ... grab the first one. This also allows the stored penalty to line up with
         # penalty_function(saved_mad_image). (and same for metrics)
-        self._penalties.append(self._penalty_tmp[0])
+        self._penalties.append(self._penalty_tmp[0].detach())
         self._reference_metric_loss.append(self._reference_metric_tmp[0])
         self._optimized_metric_loss.append(self._optimized_metric_tmp[0])
 
