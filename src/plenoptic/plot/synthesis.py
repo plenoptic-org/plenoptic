@@ -2049,10 +2049,8 @@ def synthesis_animate(
         saved_synth = synthesis_object.saved_metamer
         # this plot shows the metamer loss, which requires subtracting the penalty off
         # of the objective function
-        met_loss = (
-            synthesis_object.losses
-            - synthesis_object.penalty_lambda * synthesis_object.penalties
-        )
+        penalty = (synthesis_object.penalty_lambda * synthesis_object.penalties).sum(1)
+        met_loss = synthesis_object.losses - penalty
         losses = [met_loss]
         video_name = "saved metamer"
     elif isinstance(synthesis_object, MADCompetition):
