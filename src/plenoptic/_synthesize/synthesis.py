@@ -572,10 +572,15 @@ class _Synthesis(abc.ABC):
                 # the saved tuple as the attribute, and handle this later.
 
             # PR #511 (release 2.2.0) changed how we store penalties from floats
-            # to tensors, so ensure that these are tensors as needed.
-            if k == "_penalties" and not isinstance(v[0], torch.Tensor):
+            # to tensors, so ensure that these are tensors as needed. The `and
+            # v` check that the attribute is not just an empty list.
+            if k == "_penalties" and v and not isinstance(v[0], torch.Tensor):
                 v = [torch.as_tensor(v_).unsqueeze(0) for v_ in v]
-            elif k == "_current_penalty" and not isinstance(v, torch.Tensor):
+            elif (
+                k == "_current_penalty"
+                and v is not None
+                and not isinstance(v, torch.Tensor)
+            ):
                 v = torch.as_tensor(v).unsqueeze(0)
             setattr(self, k, v)
         setup_attrs = []
