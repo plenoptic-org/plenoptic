@@ -582,6 +582,8 @@ class _Synthesis(abc.ABC):
                 and not isinstance(v, torch.Tensor)
             ):
                 v = torch.as_tensor(v).unsqueeze(0)
+            elif k == "_penalty_lambda" and not isinstance(v, torch.Tensor):
+                v = torch.as_tensor(v)
             setattr(self, k, v)
         setup_attrs = []
         optim = tmp_dict.get("_optimizer", None)
