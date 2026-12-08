@@ -573,9 +573,13 @@ class _Synthesis(abc.ABC):
 
             # PR #511 (release 2.2.0) changed how we store penalties from floats
             # to tensors, so ensure that these are tensors as needed.
-            if k == "_penalties" and not isinstance(v[0], torch.Tensor):
+            if k == "_penalties" and v and not isinstance(v[0], torch.Tensor):
                 v = [torch.as_tensor(v_).unsqueeze(0) for v_ in v]
-            elif k == "_current_penalty" and not isinstance(v, torch.Tensor):
+            elif (
+                k == "_current_penalty"
+                and v is not None
+                and not isinstance(v, torch.Tensor)
+            ):
                 v = torch.as_tensor(v).unsqueeze(0)
             setattr(self, k, v)
         setup_attrs = []
@@ -1273,7 +1277,7 @@ class _OptimizedSynthesis(_Synthesis):
             else:
                 # compute current penalty, no need to compute gradient
                 with torch.no_grad():
-                    current_penalty = self.penalty_function(synth_attr)
+                    current_penalty = self.penalty_function(synth_attr).to("cpu")
         return torch.stack(
             [*self._penalties, current_penalty],
         )

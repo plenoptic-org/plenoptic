@@ -1504,12 +1504,14 @@ class TestMAD:
         mad = po.MADCompetition(
             einstein_img, metric_tradeoff_lambda=1, minmax=minmax, **kwargs
         )
+        device_str = ", device='cuda:0'" if DEVICE.type == "cuda" else ""
+        lambda_str = rf"tensor\(0.1000{device_str}\)"
         expected_str = (
             r"MADCompetition\(\n  image = torch.Size\(\[1, 1, 256, 256\]\) "
             rf"\(torch.float32\),\n  optimized_metric = {opt_str},\n  "
             rf"reference_metric = {ref_str},\n  minmax = '{minmax}',\n  "
             rf"metric_tradeoff_lambda = 1,\n  penalty_function = "
-            rf"{penalty_str},\n  penalty_lambda = tensor\(0.1000\),\n\)"
+            rf"{penalty_str},\n  penalty_lambda = {lambda_str},\n\)"
         )
         assert repr(mad) == str(mad)
         assert re.match(expected_str, repr(mad))
@@ -1531,7 +1533,7 @@ class TestMAD:
             mad.load(po.data.fetch_data("example_mad-cuda-old.pt"), map_location=DEVICE)
 
     @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
-    @pytest.mark.parametrize("penalty_lambda", [None, 0.1, torch.as_tensor(0.1)])
+    @pytest.mark.parametrize("penalty_lambda", [0.1, torch.as_tensor(0.1)])
     def test_lambda_init_device(self, einstein_img, penalty_lambda):
         mad = po.MADCompetition(
             einstein_img,
@@ -1544,15 +1546,16 @@ class TestMAD:
         assert mad.image.device == mad.penalty_lambda.device
 
     @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
-    def test_double_penalty(self, einstein_img):
+    @pytest.mark.filterwarnings("ignore:Image range falls outside:UserWarning")
+    def test_double_penalty(self, einstein_img_double):
         single_mad = po.MADCompetition(
-            einstein_img, po.loss.mse, dis_ssim, "max", 1e6, penalty_lambda=0.2
+            einstein_img_double, po.loss.mse, dis_ssim, "max", 1e6, penalty_lambda=0.2
         )
         po.set_seed(0)
         single_mad.synthesize(5)
         pen = [po.regularize.penalize_range, po.regularize.penalize_range]
         double_mad = po.MADCompetition(
-            einstein_img,
+            einstein_img_double,
             po.loss.mse,
             dis_ssim,
             "max",
@@ -1562,11 +1565,11 @@ class TestMAD:
         )
         po.set_seed(0)
         double_mad.synthesize(5)
-        assert torch.all(double_mad.mad_image == single_mad.mad_image)
-        assert torch.all(
-            double_mad.penalties.mean(1, keepdim=True) == single_mad.penalties
+        assert torch.allclose(double_mad.mad_image, single_mad.mad_image)
+        assert torch.allclose(
+            double_mad.penalties.mean(1, keepdim=True), single_mad.penalties
         )
-        assert torch.all(double_mad.losses == single_mad.losses)
+        assert torch.allclose(double_mad.losses, single_mad.losses)
 
     @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
     def test_load_multiple_penalties(

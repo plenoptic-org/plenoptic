@@ -538,6 +538,7 @@ def validate_penalty(
         penalty_lambda = torch.as_tensor(1)
     else:
         penalty_lambda = torch.as_tensor(penalty_lambda)
+    penalty_lambda = penalty_lambda.to(device)
     # avoiding calling torch.rand, because that offsets the seed, breaking
     # reproducibility
     test_img = torch.ones(

@@ -456,7 +456,7 @@ class Metamer(_OptimizedSynthesis):
         # compute current loss, no need to compute gradient
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
-            self._current_penalty = self.penalty_function(self.metamer)
+            self._current_penalty = self.penalty_function(self.metamer).to("cpu")
 
         pbar.close()
 
@@ -495,7 +495,8 @@ class Metamer(_OptimizedSynthesis):
             metamer = self.metamer
             # if this is empty, then self.metamer hasn't been initialized
             if metamer.numel() == 0:
-                return torch.empty(0), torch.empty(0)
+                empty = torch.empty(0).to(self.penalty_lambda.device)
+                return empty, empty.clone()
         if target_representation is None:
             target_representation = self.target_representation
         metamer_representation = self.model(metamer, **analyze_kwargs)
@@ -1785,7 +1786,7 @@ class MetamerCTF(Metamer):
         # compute current loss, no need to compute gradient.
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
-            self._current_penalty = self.penalty_function(self.metamer)
+            self._current_penalty = self.penalty_function(self.metamer).to("cpu")
 
         pbar.close()
 

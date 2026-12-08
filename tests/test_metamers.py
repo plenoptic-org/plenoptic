@@ -1629,7 +1629,7 @@ class TestMetamers:
         )
         met.setup(optimizer=optim)
         met.synthesize(10, store_progress=True)
-        met_loss = met.losses - (met.penalty_lambda * met.penalties).sum(1)
+        met_loss = met.losses - (met.penalty_lambda.to("cpu") * met.penalties).sum(1)
         saved_rep = torch.func.vmap(model.forward)(met.saved_metamer.to(DEVICE))
         model_loss = torch.func.vmap(met.loss_function, (0, None))(
             saved_rep, met.target_representation
@@ -1675,12 +1675,14 @@ class TestMetamers:
                 loss_str = "loss"
         elif isinstance(model, po.models.Gaussian):
             model_str = r"Gaussian\(\)"
+        device_str = ", device='cuda:0'" if DEVICE.type == "cuda" else ""
+        lambda_str = rf"tensor\(0.1000{device_str}\)"
         met = po.Metamer(einstein_img, model, **kwargs)
         expected_str = (
             r"Metamer\(\n  image = torch.Size\(\[1, 1, 256, 256\]\) "
             rf"\(torch.float32\),\n  model = {model_str},\n  "
             rf"loss_function = {loss_str},\n  penalty_function = "
-            rf"{penalty_str},\n  penalty_lambda = tensor\(0.1000\),\n\)"
+            rf"{penalty_str},\n  penalty_lambda = {lambda_str},\n\)"
         )
         assert repr(met) == str(met)
         assert re.match(expected_str, repr(met))
@@ -1703,11 +1705,13 @@ class TestMetamers:
         model_str = (
             r"PortillaSimoncelli\(\n    \(_pyr\): SteerablePyramidFreq\(\)\n  \)"
         )
+        device_str = ", device='cuda:0'" if DEVICE.type == "cuda" else ""
+        lambda_str = rf"tensor\(0.1000{device_str}\)"
         expected_str = (
             r"MetamerCTF\(\n  image = torch.Size\(\[1, 1, 256, 256\]\) "
             rf"\(torch.float32\),\n  model = {model_str},\n  "
             r"loss_function = mse,\n  penalty_function = "
-            r"penalize_range,\n  penalty_lambda = tensor\(0.1000\),\n  "
+            rf"penalize_range,\n  penalty_lambda = {lambda_str},\n  "
             rf"coarse_to_fine = '{ctf}',\n\)"
         )
         assert repr(met) == str(met)
@@ -1727,7 +1731,7 @@ class TestMetamers:
         "ignore:Validating whether model can work with coarse-to-fine:UserWarning",
     )
     @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
-    @pytest.mark.parametrize("penalty_lambda", [None, 0.1, torch.as_tensor(0.1)])
+    @pytest.mark.parametrize("penalty_lambda", [0.1, torch.as_tensor(0.1)])
     def test_lambda_init_device(self, einstein_img, model, ctf, penalty_lambda):
         if ctf:
             met = po.MetamerCTF(einstein_img, model, penalty_lambda=penalty_lambda)

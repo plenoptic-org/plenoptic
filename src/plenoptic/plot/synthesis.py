@@ -177,7 +177,7 @@ def synthesis_loss(
       [<matplotlib.lines.Line2D ...>]
       >>> # Some tweaks to the marker and size to aid visibility.
       >>> axes["loss"].plot(
-      ...     met.losses - met.penalty_lambda * met.penalties,
+      ...     met.losses - met.penalty_lambda.to("cpu") * met.penalties,
       ...     "k.",
       ...     ms=2,
       ...     label="reconstructed metamer loss",
@@ -244,10 +244,11 @@ def synthesis_loss(
     if isinstance(synthesis_object, Metamer):
         if hasattr(ax, "__iter__"):
             raise ValueError("if synthesis_object is a Metamer, ax cannot be a list!")
-        penalty = (synthesis_object.penalty_lambda * synthesis_object.penalties).sum(1)
+        lmbda = synthesis_object.penalty_lambda.to("cpu")
+        penalty = (lmbda * synthesis_object.penalties).sum(1)
         met_loss = tensors.to_numpy(synthesis_object.losses - penalty)
         ax.plot(met_loss, label="metamer loss", **kwargs)
-        this_penalty = (synthesis_object.penalty_lambda * progress["penalties"]).sum()
+        this_penalty = (lmbda * progress["penalties"]).sum()
         ax.scatter(
             progress["iteration"],
             tensors.to_numpy(progress["losses"] - this_penalty),
@@ -2049,7 +2050,8 @@ def synthesis_animate(
         saved_synth = synthesis_object.saved_metamer
         # this plot shows the metamer loss, which requires subtracting the penalty off
         # of the objective function
-        penalty = (synthesis_object.penalty_lambda * synthesis_object.penalties).sum(1)
+        lmbda = synthesis_object.penalty_lambda.to("cpu")
+        penalty = (lmbda * synthesis_object.penalties).sum(1)
         met_loss = synthesis_object.losses - penalty
         losses = [met_loss]
         video_name = "saved metamer"
