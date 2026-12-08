@@ -480,7 +480,7 @@ class TestDoctest:
 
 
 @pytest.mark.order(0)
-# @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
+@pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
 @pytest.mark.skipif(
     os.environ.get("RUN_REGRESSION_SYNTH", "") != "1",
     reason="These take a long time, so don't run every time",
