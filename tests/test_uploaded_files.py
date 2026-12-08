@@ -2486,14 +2486,10 @@ class TestTutorialNotebooks:
             po.set_seed(0)
             torch.use_deterministic_algorithms(True)
 
-            def penalty(x):
-                range_penalty = po.regularize.penalize_range(x, (0, 100))
-                return range_penalty
-
             met = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=[datasaurus_range_func, penalty],
+                penalty_function=datasaurus_range_func,
             )
             logo = po.data.fetch_data("datasaurus.tar.gz") / "plenoptic_logo.pt"
             logo = torch.load(logo)
@@ -2513,7 +2509,7 @@ class TestTutorialNotebooks:
             met_up = po.Metamer(
                 datasaurus,
                 datasaurus_model,
-                penalty_function=[datasaurus_range_func, penalty],
+                penalty_function=datasaurus_range_func,
             )
             with pytest.warns(UserWarning, match="You will need to call setup"):
                 met_up.load(
