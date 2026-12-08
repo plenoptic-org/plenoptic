@@ -1278,7 +1278,7 @@ class _OptimizedSynthesis(_Synthesis):
             else:
                 # compute current penalty, no need to compute gradient
                 with torch.no_grad():
-                    current_penalty = self.penalty_function(synth_attr)
+                    current_penalty = self.penalty_function(synth_attr).to("cpu")
         return torch.stack(
             [*self._penalties, current_penalty],
         )

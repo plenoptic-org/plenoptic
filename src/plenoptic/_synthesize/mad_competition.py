@@ -495,7 +495,7 @@ class MADCompetition(_OptimizedSynthesis):
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
             sm, fm, penalty = self._objective_function()
-            self._current_penalty = penalty
+            self._current_penalty = penalty.to("cpu")
             self._current_ref_metric = fm.item()
             self._current_opt_metric = sm.item()
 
@@ -536,7 +536,8 @@ class MADCompetition(_OptimizedSynthesis):
             mad_image = self.mad_image
             # if this is empty, then self.mad_image hasn't been initialized
             if mad_image.numel() == 0:
-                return torch.empty(0), torch.empty(0), torch.empty(0)
+                empty = torch.empty(0).to(self.penalty_lambda.device)
+                return empty, empty.clone(), empty.clone()
         sm = self.optimized_metric(image, mad_image)
         fm = self.reference_metric(image, mad_image)
         penalty = self.penalty_function(mad_image)

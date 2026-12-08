@@ -1133,7 +1133,7 @@ class TestPenalties:
         # tracking the two instances.
         p = po.regularize.Penalties([penalty_module_one, penalty_module_two])
         pvals = p(einstein_img)
-        assert not torch.allclose(pvals.diff(), torch.as_tensor([0.0]))
+        assert not torch.allclose(pvals.diff(), torch.as_tensor([0.0], device=DEVICE))
 
     def test_Penalties_one_value_list(self, einstein_img):
         p_list = po.regularize.Penalties([po.regularize.penalize_range])
