@@ -65,10 +65,10 @@ REGISTRY = {
     # originally downloaded from
     # https://www.openintro.org/data/index.php?data=datasaurus
     "datasaurus.tar.gz": "f27b0254bc1d070deac5a8ed1c3924331d125e9c389524c23563ae45f2d1be28",  # noqa: E501
-    "datasaurus_metamers.tar.gz": "ac0ac5168cec577fc95db06fdad70ba2d20824e2665118011ca1619dd1950895",  # noqa: E501
+    "datasaurus_metamers.tar.gz": "696f8af3d23c67d7f337d5fa009f0246ffed2929ca0dd13a4410bc3548793d95",  # noqa: E501
     "spyr_power.pt": "3c1098fdd53fc9755ef21cfe2d3887a0ee012eb2d3c57bb736f0e747773c72a4",  # noqa: E501
     "spyr_mask.tar.gz": "668e0de9206e17dcac3c7b0bb3a3b66b0fd395494fb78c28948dcf46046cc52a",  # noqa: E501
-    "visual_diversity_penalty.tar.gz": "48a05af7619763a3b89f3f6bea82bbd5f104f019aa217e33316bb965cf6e8df8",  # noqa: E501
+    "visual_diversity_penalty.tar.gz": "16ef8a9463b0bfe063681609a84e685b43064fabb6554de2cf3d07350045408a",  # noqa: E501
 }
 
 OSF_TEMPLATE = "https://osf.io/download/{}"
@@ -118,10 +118,10 @@ REGISTRY_URLS = {
     "ResNet50-layer4_macaque_metamer.pt": OSF_TEMPLATE.format("yvwjs/?revision=7"),
     "caltech256_burger.jpg": OSF_TEMPLATE.format("5dhac/?revision=1"),
     "datasaurus.tar.gz": OSF_TEMPLATE.format("xfb6q/?revision=2"),
-    "datasaurus_metamers.tar.gz": OSF_TEMPLATE.format("q7bnu/?revision=17"),
+    "datasaurus_metamers.tar.gz": OSF_TEMPLATE.format("q7bnu/?revision=18"),
     "spyr_power.pt": OSF_TEMPLATE.format("z2nv4/?revision=2"),
     "spyr_mask.tar.gz": OSF_TEMPLATE.format("623he/?revision=1"),
-    "visual_diversity_penalty.tar.gz": OSF_TEMPLATE.format("j53pc/?revision=13"),
+    "visual_diversity_penalty.tar.gz": OSF_TEMPLATE.format("j53pc/?revision=14"),
 }
 
 #: List of files that can be downloaded using :func:`~plenoptic.data.fetch_data`

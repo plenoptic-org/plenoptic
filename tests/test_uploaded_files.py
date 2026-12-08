@@ -1435,10 +1435,13 @@ class TestTutorialNotebooks:
             po.set_seed(0)
             torch.use_deterministic_algorithms(True)
 
-            def penalty(data, target_ctr=(50, 50), target_r=35):
+            def circle_penalty(data, target_ctr, target_r):
                 target_ctr = torch.as_tensor(target_ctr).unsqueeze(-1)
                 R = (data - target_ctr).pow(2).sum(0).sqrt()
                 return (R - target_r).pow(2).sum()
+
+            def penalty(x):
+                return circle_penalty(x, [50, 50], 35)
 
             met = po.Metamer(
                 datasaurus,
