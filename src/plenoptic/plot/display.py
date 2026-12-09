@@ -1093,7 +1093,7 @@ def pyrshow(
     orientations. The highpass and low pass residual's vranges are computed
     independently.
 
-    Note that plotting with ``vrange = autoNrow`` and ``show_residuals=False``
+    Note that plotting with ``vrange="autoNrow"`` and ``show_residuals=False``
     gives the same result as ``"autoNpyr"`` just without the residuals:
 
     .. plot::
@@ -1140,7 +1140,7 @@ def pyrshow(
         <PyrFigure size ... with 18 Axes>
 
     Note that to use ``"autoNcolcomplex"`` you must set ``show_residuals=False``.
-    You can the plot the residuals separately using ``"imshow"``:
+    You can then plot the residuals separately using ``"imshow"``:
     """
     pyr_coeffvis = {}
     for k, v in pyr_coeffs.items():
