@@ -1140,7 +1140,7 @@ def pyrshow(
         <PyrFigure size ... with 18 Axes>
 
     Note that to use ``"autoNcolcomplex"`` you must set ``show_residuals=False``.
-    You can then plot the residuals separately using ``"imshow"``:
+    You can then plot the residuals separately using :func:`~plenoptic.plot.imshow`.
     """
     pyr_coeffvis = {}
     for k, v in pyr_coeffs.items():
