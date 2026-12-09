@@ -61,18 +61,19 @@ def rectangular_to_polar_dict(
     Examples
     --------
     .. plot::
+      :context: reset
 
-        >>> import plenoptic as po
-        >>> img = po.data.einstein()
-        >>> spyr = po.process.SteerablePyramidFreq(
-        ...     img.shape[-2:], is_complex=True, height=3
-        ... )
-        >>> coeffs = spyr(img)
-        >>> energy, state = po.process.rectangular_to_polar_dict(coeffs)
-        >>> po.plot.pyrshow(energy)
-        <PyrFigure size ...>
-        >>> po.plot.pyrshow(state)
-        <PyrFigure size ...>
+      >>> import plenoptic as po
+      >>> img = po.data.einstein()
+      >>> spyr = po.process.SteerablePyramidFreq(
+      ...     img.shape[-2:], is_complex=True, height=3
+      ... )
+      >>> coeffs = spyr(img)
+      >>> energy, state = po.process.rectangular_to_polar_dict(coeffs)
+      >>> po.plot.pyrshow(energy)
+      <PyrFigure size ...>
+      >>> po.plot.pyrshow(state)
+      <PyrFigure size ...>
     """
     energy = {}
     state = {}
@@ -125,21 +126,22 @@ def polar_to_rectangular_dict(
     Examples
     --------
     .. plot::
+      :context: reset
 
-        >>> import plenoptic as po
-        >>> import numpy as np
-        >>> import torch
-        >>> img = po.data.einstein()
-        >>> spyr = po.process.SteerablePyramidFreq(
-        ...     img.shape[-2:], is_complex=True, height=3
-        ... )
-        >>> coeffs = spyr(img)
-        >>> energy, state = po.process.rectangular_to_polar_dict(coeffs, residuals=True)
-        >>> coeffs_back = po.process.polar_to_rectangular_dict(energy, state)
-        >>> all(torch.allclose(coeffs[key], coeffs_back[key]) for key in coeffs)
-        True
-        >>> po.plot.pyrshow(coeffs_back)
-        <PyrFigure size ...>
+      >>> import plenoptic as po
+      >>> import numpy as np
+      >>> import torch
+      >>> img = po.data.einstein()
+      >>> spyr = po.process.SteerablePyramidFreq(
+      ...     img.shape[-2:], is_complex=True, height=3
+      ... )
+      >>> coeffs = spyr(img)
+      >>> energy, state = po.process.rectangular_to_polar_dict(coeffs, residuals=True)
+      >>> coeffs_back = po.process.polar_to_rectangular_dict(energy, state)
+      >>> all(torch.allclose(coeffs[key], coeffs_back[key]) for key in coeffs)
+      True
+      >>> po.plot.pyrshow(coeffs_back)
+      <PyrFigure size ...>
     """
     coeff_dict = {}
 
@@ -210,12 +212,13 @@ def local_gain_control(
     Examples
     --------
     .. plot::
+      :context: reset
 
-        >>> import plenoptic as po
-        >>> img = po.data.einstein()
-        >>> norm, direction = po.process.local_gain_control(img)
-        >>> po.plot.imshow([img, norm, direction], title=["image", "norm", "direction"])
-        <PyrFigure size ...>
+      >>> import plenoptic as po
+      >>> img = po.data.einstein()
+      >>> norm, direction = po.process.local_gain_control(img)
+      >>> po.plot.imshow([img, norm, direction], title=["image", "norm", "direction"])
+      <PyrFigure size ...>
     """
     # these could be parameters, but no use case so far
     p = 2.0
@@ -294,16 +297,17 @@ def local_gain_release(
     Examples
     --------
     .. plot::
+      :context: reset
 
-        >>> import plenoptic as po
-        >>> img = po.data.einstein()
-        >>> norm, direction = po.process.local_gain_control(img)
-        >>> x = po.process.local_gain_release(norm, direction)
-        >>> po.plot.imshow(
-        ...     [img, x, img - x],
-        ...     title=["Original image", "Gain release output", "Difference"],
-        ... )
-        <PyrFigure size ...>
+      >>> import plenoptic as po
+      >>> img = po.data.einstein()
+      >>> norm, direction = po.process.local_gain_control(img)
+      >>> x = po.process.local_gain_release(norm, direction)
+      >>> po.plot.imshow(
+      ...     [img, x, img - x],
+      ...     title=["Original image", "Gain release output", "Difference"],
+      ... )
+      <PyrFigure size ...>
     """
 
     def _local_gain_release(
@@ -373,16 +377,17 @@ def local_gain_control_dict(
     Examples
     --------
     .. plot::
+      :context: reset
 
-        >>> import plenoptic as po
-        >>> img = po.data.einstein()
-        >>> spyr = po.process.SteerablePyramidFreq(img.shape[-2:], height=3)
-        >>> coeffs = spyr(img)
-        >>> energy, state = po.process.local_gain_control_dict(coeffs)
-        >>> po.plot.pyrshow(energy)
-        <PyrFigure size ...>
-        >>> po.plot.pyrshow(state)
-        <PyrFigure size ...>
+      >>> import plenoptic as po
+      >>> img = po.data.einstein()
+      >>> spyr = po.process.SteerablePyramidFreq(img.shape[-2:], height=3)
+      >>> coeffs = spyr(img)
+      >>> energy, state = po.process.local_gain_control_dict(coeffs)
+      >>> po.plot.pyrshow(energy)
+      <PyrFigure size ...>
+      >>> po.plot.pyrshow(state)
+      <PyrFigure size ...>
     """
     energy = {}
     state = {}
@@ -446,18 +451,19 @@ def local_gain_release_dict(
     Examples
     --------
     .. plot::
+      :context: reset
 
-        >>> import plenoptic as po
-        >>> import torch
-        >>> img = po.data.einstein()
-        >>> spyr = po.process.SteerablePyramidFreq(img.shape[-2:], height=3)
-        >>> coeffs = spyr(img)
-        >>> energy, state = po.process.local_gain_control_dict(coeffs)
-        >>> coeffs_dict = po.process.local_gain_release_dict(energy, state)
-        >>> all([torch.allclose(coeffs[k], coeffs_dict[k]) for k in coeffs.keys()])
-        True
-        >>> po.plot.pyrshow(coeffs_dict)
-        <PyrFigure size ...>
+      >>> import plenoptic as po
+      >>> import torch
+      >>> img = po.data.einstein()
+      >>> spyr = po.process.SteerablePyramidFreq(img.shape[-2:], height=3)
+      >>> coeffs = spyr(img)
+      >>> energy, state = po.process.local_gain_control_dict(coeffs)
+      >>> coeffs_dict = po.process.local_gain_release_dict(energy, state)
+      >>> all([torch.allclose(coeffs[k], coeffs_dict[k]) for k in coeffs.keys()])
+      True
+      >>> po.plot.pyrshow(coeffs_dict)
+      <PyrFigure size ...>
     """
     coeff_dict = {}
 
