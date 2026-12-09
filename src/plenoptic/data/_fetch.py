@@ -65,7 +65,7 @@ REGISTRY = {
     # originally downloaded from
     # https://www.openintro.org/data/index.php?data=datasaurus
     "datasaurus.tar.gz": "f27b0254bc1d070deac5a8ed1c3924331d125e9c389524c23563ae45f2d1be28",  # noqa: E501
-    "datasaurus_metamers.tar.gz": "696f8af3d23c67d7f337d5fa009f0246ffed2929ca0dd13a4410bc3548793d95",  # noqa: E501
+    "datasaurus_metamers.tar.gz": "fe53fdbd827d242e6d9026217700ab736146da555d77d7b2a17056ba27677412",  # noqa: E501
     "spyr_power.pt": "3c1098fdd53fc9755ef21cfe2d3887a0ee012eb2d3c57bb736f0e747773c72a4",  # noqa: E501
     "spyr_mask.tar.gz": "668e0de9206e17dcac3c7b0bb3a3b66b0fd395494fb78c28948dcf46046cc52a",  # noqa: E501
     "visual_diversity_penalty.tar.gz": "16ef8a9463b0bfe063681609a84e685b43064fabb6554de2cf3d07350045408a",  # noqa: E501
@@ -118,7 +118,7 @@ REGISTRY_URLS = {
     "ResNet50-layer4_macaque_metamer.pt": OSF_TEMPLATE.format("yvwjs/?revision=7"),
     "caltech256_burger.jpg": OSF_TEMPLATE.format("5dhac/?revision=1"),
     "datasaurus.tar.gz": OSF_TEMPLATE.format("xfb6q/?revision=2"),
-    "datasaurus_metamers.tar.gz": OSF_TEMPLATE.format("q7bnu/?revision=18"),
+    "datasaurus_metamers.tar.gz": OSF_TEMPLATE.format("q7bnu/?revision=19"),
     "spyr_power.pt": OSF_TEMPLATE.format("z2nv4/?revision=2"),
     "spyr_mask.tar.gz": OSF_TEMPLATE.format("623he/?revision=1"),
     "visual_diversity_penalty.tar.gz": OSF_TEMPLATE.format("j53pc/?revision=14"),
