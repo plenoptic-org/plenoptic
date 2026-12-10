@@ -805,6 +805,8 @@ in your documentation, add:
 
 Similar to figures, you can use `numref` to refer to plots as well.
 
+For using the matplotlib plot directive in a docstring (and thus the API documentation), see [here](matplotlib-directive).
+
 #### API Documentation
 
 All public functions and classes must be included on the API documentation page.
@@ -850,6 +852,7 @@ A function's Examples section must run independently from those of other functio
 
 Our doctests are built using Sphinx as part of the documentation (which is part of the Jenkins CI step) and tested using [pytest](https://docs.pytest.org/en/stable/how-to/doctest.html) in our CI (the `doctests` action). Both are required to pass before any PR will be merged. Some notes about this:
 
+(matplotlib-directive)=
 - If you would like to include a figure, use matplotlib's {doc}`plot directive <matplotlib:api/sphinxext_plot_directive_api>`. That means, your example should be structured like:
 
     ```python
@@ -860,7 +863,13 @@ Our doctests are built using Sphinx as part of the documentation (which is part 
        >>> # more example code here...
     ```
 
-- `:context: close-figs` is important to make sure that the figures are independent across examples (this should probably be `:context: reset` for the first plot directive in a given docstring, `close-figs` thereafter). However, unfortunately,  only sphinx knows how to interpret this directive; pytest ignores it. That means the doctests must be written in such a way that they will not fail if they are run with open figures lying around. One could easily start their doctests by closing any open figures, but this generally goes against the principle of making these examples as compact and useful as possible. Unfortunately, I have not found a good general solution here.
+- `:context: close-figs` is important to make sure that the figures are independent across examples (this must be `:context: reset` for the first plot directive in a given docstring, `close-figs` thereafter). However, unfortunately,  only sphinx knows how to interpret this directive; pytest ignores it. That means the doctests must be written in such a way that they will not fail if they are run with open figures lying around. One could easily start their doctests by closing any open figures, but this generally goes against the principle of making these examples as compact and useful as possible. Unfortunately, I have not found a good general solution here.
+
+- Matplotlib's plot directive is quite particular about its syntax and, if the syntax is wrong, it will generally just not render the expected image. We have thus added a little linting script, `linting/check_mpl_sphinxext.py` in the plenoptic Github repo, which attempts to find and alert you to common problems.
+    - This script runs as part of our [pre-commit](pre-commit), and so is checked by the CI, but you are encouraged to run it locally as well.
+    - If you would like to run it outside of `pre-commit`, you can do so directly: `python linting/check_mpl_sphinxext.py path/to/file1.py path/to/file2.py path/to/directory`. If you pass it a directory, it will run on all python files found (recursively) in that directory.
+    - It is slightly more conservative than the actual plot directive (so some valid blocks will fail the linter), but you should ensure your examples pass the linter.
+    - It is a work-in-progress, and so there may be false positives or negatives. If you discover any, please [open an issue](https://github.com/plenoptic-org/plenoptic/issues/new) to tell us about it! (Or discuss it in the PR where you are making your changes.)
 
 - sphinx **only** runs the blocks contained within the plot directive. That means, if, for example, you have two blocks in the doctest, only the second of which creates a plot, both of them need to be contained within a plot directive so that the second block can reuse objects (including the imported plenoptic library!) from the first. That is, the following will fail:
 
