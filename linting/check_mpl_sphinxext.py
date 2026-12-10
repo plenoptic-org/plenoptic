@@ -113,6 +113,7 @@ if (
         print("The following docstrings appear to misspell the plot directive:")
         for p, name in plots:
             print(f"{p}:{name}")
+        print()
     if contexts_reset:
         print(
             "The following docstrings' first plot directive doesn't have properly-"
@@ -120,6 +121,7 @@ if (
         )
         for p, name in contexts_reset:
             print(f"{p}:{name}")
+        print()
     if contexts_close_figs:
         print(
             "The following docstrings' second through final plot directives don't have "
@@ -127,6 +129,7 @@ if (
         )
         for p, name in contexts_close_figs:
             print(f"{p}:{name}")
+        print()
     if open_blanks:
         print(
             "The following docstrings appear to have plot directives without a blank"
@@ -134,6 +137,7 @@ if (
         )
         for p, name in open_blanks:
             print(f"{p}:{name}")
+        print()
     if close_blanks:
         print(
             "The following docstrings appear to have plot directives without a blank"
@@ -141,6 +145,7 @@ if (
         )
         for p, name in close_blanks:
             print(f"{p}:{name}")
+        print()
     if indent_levels:
         print(
             "The following docstrings appear to have plot directives that are "
@@ -148,6 +153,7 @@ if (
         )
         for p, name in indent_levels:
             print(f"{p}:{name}")
+        print()
     if save_videos:
         print(
             "The following docstrings appear to have plot directives that save a video "
@@ -155,6 +161,7 @@ if (
         )
         for p, name in save_videos:
             print(f"{p}:{name}")
+        print()
     if video_directives:
         print(
             "The following docstrings appear to have plot directives that save a video "
@@ -162,4 +169,5 @@ if (
         )
         for p, name in video_directives:
             print(f"{p}:{name}")
+        print()
     sys.exit(1)
