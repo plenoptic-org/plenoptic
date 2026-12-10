@@ -1,0 +1,41 @@
+Errors found! Note that if a function fails multiple checks, you should fix the first errors first, as they may interfere with later checks.
+
+The following docstrings appear to misspell the plot directive:
+tests/mpl_linter_failures.py:wrong_plot1
+tests/mpl_linter_failures.py:wrong_plot2
+tests/mpl_linter_failures.py:wrong_plot3
+
+The following docstrings' first plot directive doesn't have properly-indented (note spaces!) `  :context: reset`:
+tests/mpl_linter_failures.py:wrong_indent_context1
+tests/mpl_linter_failures.py:wrong_indent_context2
+tests/mpl_linter_failures.py:missing_context
+tests/mpl_linter_failures.py:wrong_context1
+
+The following docstrings' second through final plot directives don't have properly-indented (note spaces!) `  :context: close-figs`:
+tests/mpl_linter_failures.py:wrong_context2
+
+The following docstrings appear to have plot directives without a blank newline after context line:
+tests/mpl_linter_failures.py:missing_context
+tests/mpl_linter_failures.py:missing_newline1
+
+The following docstrings appear to have plot directives without a blank newline after code block:
+tests/mpl_linter_failures.py:wrong_indent1
+tests/mpl_linter_failures.py:missing_context
+tests/mpl_linter_failures.py:missing_newline1
+tests/mpl_linter_failures.py:missing_newline2
+tests/mpl_linter_failures.py:video_directive_no_newline
+
+The following docstrings appear to have plot directives that are mis-indented:
+tests/mpl_linter_failures.py:wrong_indent1
+tests/mpl_linter_failures.py:wrong_indent2
+tests/mpl_linter_failures.py:wrong_indent3
+
+The following docstrings appear to have plot directives that save a video as something other than a gif (this check may be a false positive):
+tests/mpl_linter_failures.py:video_wrong_extension
+
+The following docstrings appear to have plot directives that save a video and don't have an correctly-formatted image directive immediately after:
+tests/mpl_linter_failures.py:video_wrong_extension
+tests/mpl_linter_failures.py:video_no_directive
+tests/mpl_linter_failures.py:video_directive_wrong_name
+tests/mpl_linter_failures.py:video_directive_wrong_indent
+tests/mpl_linter_failures.py:video_directive_no_newline

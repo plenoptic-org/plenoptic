@@ -107,67 +107,60 @@ if (
 ):
     print(
         "Errors found! Note that if a function fails multiple checks, you should fix "
-        "the first errors first, as they may interfere with later checks.\n"
+        "the first errors first, as they may interfere with later checks."
     )
     if plots:
-        print("The following docstrings appear to misspell the plot directive:")
+        print("\nThe following docstrings appear to misspell the plot directive:")
         for p, name in plots:
             print(f"{p}:{name}")
-        print()
     if contexts_reset:
         print(
-            "The following docstrings' first plot directive doesn't have properly-"
+            "\nThe following docstrings' first plot directive doesn't have properly-"
             "indented (note spaces!) `  :context: reset`:"
         )
         for p, name in contexts_reset:
             print(f"{p}:{name}")
-        print()
     if contexts_close_figs:
         print(
-            "The following docstrings' second through final plot directives don't have "
-            "properly-indented (note spaces!) `  :context: close-figs`:"
+            "\nThe following docstrings' second through final plot directives don't "
+            "have properly-indented (note spaces!) `  :context: close-figs`:"
         )
         for p, name in contexts_close_figs:
             print(f"{p}:{name}")
-        print()
     if open_blanks:
         print(
-            "The following docstrings appear to have plot directives without a blank"
+            "\nThe following docstrings appear to have plot directives without a blank"
             " newline after context line:"
         )
         for p, name in open_blanks:
             print(f"{p}:{name}")
-        print()
     if close_blanks:
         print(
-            "The following docstrings appear to have plot directives without a blank"
+            "\nThe following docstrings appear to have plot directives without a blank"
             " newline after code block:"
         )
         for p, name in close_blanks:
             print(f"{p}:{name}")
-        print()
     if indent_levels:
         print(
-            "The following docstrings appear to have plot directives that are "
+            "\nThe following docstrings appear to have plot directives that are "
             "mis-indented:"
         )
         for p, name in indent_levels:
             print(f"{p}:{name}")
-        print()
     if save_videos:
         print(
-            "The following docstrings appear to have plot directives that save a video "
-            "as something other than a gif (this check may be a false positive):"
+            "\nThe following docstrings appear to have plot directives that save a "
+            "video as something other than a gif (this check may be a false positive):"
         )
         for p, name in save_videos:
             print(f"{p}:{name}")
-        print()
     if video_directives:
         print(
-            "The following docstrings appear to have plot directives that save a video "
-            "and don't have an correctly-formatted image directive immediately after:"
+            "\nThe following docstrings appear to have plot directives that save a "
+            "video and don't have an correctly-formatted image directive immediately "
+            "after:"
         )
         for p, name in video_directives:
             print(f"{p}:{name}")
-        print()
     sys.exit(1)

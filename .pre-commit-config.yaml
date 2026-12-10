@@ -52,6 +52,7 @@ repos:
       name: Check for malformed sphinx directives
       types_or: ["python", "rst", "markdown"]
       entry: python linting/check_sphinx_directives.py
+      files: ^(src/|docs/)
     - id: check-tutorials
       language: system
       name: Check for issues with markdown tutorial notebooks
