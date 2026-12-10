@@ -158,7 +158,7 @@ if (
     if video_directives:
         print(
             "The following docstrings appear to have plot directives that save a video "
-            "and don't have an correclty-formatted image directive immediately after:"
+            "and don't have an correctly-formatted image directive immediately after:"
         )
         for p, name in video_directives:
             print(f"{p}:{name}")
