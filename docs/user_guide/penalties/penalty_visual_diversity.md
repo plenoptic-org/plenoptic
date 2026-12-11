@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.5
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -190,7 +190,11 @@ print(f"MSE between Einstein image and noise: {img_diff}")
 Okay, with all that out of the way, let's initialize our {class}`~plenoptic.Metamer` object as before. Note everything is the same here, except that the shape of `img` has changed. We then load in and visualize the results of this synthesis:
 
 ```{code-cell} ipython3
-met_basic = po.Metamer(img, model, po.loss.l2_norm)
+met_basic = po.Metamer(
+    img,
+    model,
+    po.loss.l2_norm,
+)
 met_basic.load(cached_metamers / "vis_div_penalty_basic.pt", map_location="cpu")
 create_metamer_figure(met_basic);
 ```
@@ -384,8 +388,7 @@ def steerpyr_penalty(x, mask, target_energy):
     penalty = torch.mean(penalty.diff(dim=0).pow(2))
     # Convert this distance to a penalty by using torch.exp(-x)
     penalty = torch.exp(-penalty)
-    # Add this to range penalty
-    return po.regularize.penalize_range(x) + penalty
+    return penalty
 
 
 # We don't want to compute the mask and target energy in the penalty function itself,
@@ -423,7 +426,7 @@ met = po.Metamer(
     img,
     model,
     po.loss.l2_norm,
-    penalty_function=vertical_penalty,
+    penalty_function=[po.regularize.penalize_range, vertical_penalty],
     penalty_lambda=0.1,
 )
 met.load(cached_metamers / "vis_div_penalty_vertical.pt", map_location="cpu")
@@ -449,7 +452,7 @@ met = po.Metamer(
     img,
     model,
     po.loss.l2_norm,
-    penalty_function=vertical_penalty,
+    penalty_function=[po.regularize.penalize_range, vertical_penalty],
     penalty_lambda=0.1,
 )
 met.load(cached_metamers / "vis_div_penalty_vertical_curie.pt", map_location="cpu")
@@ -500,7 +503,7 @@ met = po.Metamer(
     img,
     model,
     po.loss.l2_norm,
-    penalty_function=low_penalty,
+    penalty_function=[po.regularize.penalize_range, low_penalty],
     penalty_lambda=0.07,
 )
 met.load(cached_metamers / "vis_div_penalty_low.pt", map_location="cpu")
@@ -526,7 +529,7 @@ met = po.Metamer(
     img,
     model,
     po.loss.l2_norm,
-    penalty_function=low_penalty,
+    penalty_function=[po.regularize.penalize_range, low_penalty],
     penalty_lambda=0.05,
 )
 met.load(cached_metamers / "vis_div_penalty_low_curie.pt", map_location="cpu")
@@ -590,7 +593,7 @@ def dists(x):
 
 
 def dists_penalty(x):
-    return po.regularize.penalize_range(x) + torch.exp(-dists(x))
+    return torch.exp(-dists(x))
 ```
 
 Note that, as with our earlier penalty, we use the same `torch.exp(-x)` trick to convert a distance (a non-negative value we wish to maximize) into a penalty (a value bounded between 0 and 1 that we wish to minimize).
@@ -606,7 +609,7 @@ met_penalty = po.Metamer(
     img,
     model,
     po.loss.l2_norm,
-    penalty_function=dists_penalty,
+    penalty_function=[po.regularize.penalize_range, dists_penalty],
     penalty_lambda=0.5,
 )
 met_penalty.load(cached_metamers / "vis_div_penalty_dists.pt", map_location="cpu")
@@ -626,7 +629,7 @@ met_penalty = po.Metamer(
     img,
     lg_model,
     po.loss.l2_norm,
-    penalty_function=dists_penalty,
+    penalty_function=[po.regularize.penalize_range, dists_penalty],
     penalty_lambda=0.5,
 )
 met_penalty.setup(initial_image=met.metamer, optimizer_kwargs={"lr": 0.03})
@@ -643,7 +646,7 @@ met_penalty = po.Metamer(
     img,
     model,
     po.loss.l2_norm,
-    penalty_function=dists_penalty,
+    penalty_function=[po.regularize.penalize_range, dists_penalty],
     penalty_lambda=0.5,
 )
 met_penalty.load(cached_metamers / "vis_div_penalty_dists_curie.pt", map_location="cpu")
@@ -663,7 +666,7 @@ met_penalty = po.Metamer(
     img,
     lg_model,
     po.loss.l2_norm,
-    penalty_function=dists_penalty,
+    penalty_function=[po.regularize.penalize_range, dists_penalty],
     penalty_lambda=0.5,
 )
 met_penalty.setup(initial_image=met.metamer, optimizer_kwargs={"lr": 0.03})

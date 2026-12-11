@@ -16,8 +16,8 @@ from typing import Any, Literal
 import numpy as np
 import torch
 
-from .. import regularize
 from ..io import _parse_save_io_attr_name, examine_saved_synthesis
+from ..regularize import Penalties, PenaltyType, penalize_range
 from ..tensors import _check_tensor_equality, _warn_raise
 
 __all__ = []
@@ -44,6 +44,10 @@ def _get_name(x: object) -> str:
     """  # numpydoc ignore=ES01
     if x is None:
         return None
+    if isinstance(x, Penalties):
+        # handle Penalties separately: return the names of its component penalty
+        # functions
+        return ",".join([_get_name(i) for i in x])
     try:
         # if this passes, attr is a function
         name = f"{x.__module__}.{x.__name__}"
@@ -366,7 +370,7 @@ class _Synthesis(abc.ABC):
                     # Defining `penalize_range` is necessary for compatibility between
                     # old and new objects, see discussion in
                     # https://github.com/plenoptic-org/plenoptic/pull/383#discussion_r2709817411
-                    return regularize.penalize_range(img, allowed_range=allowed_range)
+                    return penalize_range(img, allowed_range=allowed_range)
 
                 tmp_dict["_penalty_function"] = (
                     _get_name(penalize_range),
@@ -376,7 +380,8 @@ class _Synthesis(abc.ABC):
                 range_penalty_lambda = tmp_dict.pop("_range_penalty_lambda", 0.1)
                 tmp_dict["_penalty_lambda"] = range_penalty_lambda
                 tmp_dict["_current_penalty"] = None
-                tmp_dict["_penalties"] = [torch.nan] * len(tmp_dict["_losses"])
+                penalties = [torch.as_tensor([torch.nan])] * len(tmp_dict["_losses"])
+                tmp_dict["_penalties"] = penalties
                 warnings.warn(
                     "The saved object was saved before penalty_function and "
                     "penalty_lambda existed and will not be compatible with future "
@@ -392,7 +397,8 @@ class _Synthesis(abc.ABC):
                 # in PR #425, we added the ability to track penalties over time. If
                 # objects were saved before that, we don't have that info.
                 tmp_dict["_current_penalty"] = None
-                tmp_dict["_penalties"] = [torch.nan] * len(tmp_dict["_losses"])
+                penalties = [torch.as_tensor([torch.nan])] * len(tmp_dict["_losses"])
+                tmp_dict["_penalties"] = penalties
                 warnings.warn(
                     "The saved object was saved after penalty_function "
                     "existed but before penalties were tracked over time."
@@ -562,8 +568,22 @@ class _Synthesis(abc.ABC):
                             raise_on_checks,
                         )
                     continue
-                # if init_attr is None, then we haven't set it yet, so we set the saved
-                # tuple as the attribute, and handle this later
+                # if init_attr is None, then we haven't set it yet, so we set
+                # the saved tuple as the attribute, and handle this later.
+
+            # PR #511 (release 2.2.0) changed how we store penalties from floats
+            # to tensors, so ensure that these are tensors as needed. The `and
+            # v` check that the attribute is not just an empty list.
+            if k == "_penalties" and v and not isinstance(v[0], torch.Tensor):
+                v = [torch.as_tensor(v_).unsqueeze(0) for v_ in v]
+            elif (
+                k == "_current_penalty"
+                and v is not None
+                and not isinstance(v, torch.Tensor)
+            ):
+                v = torch.as_tensor(v).unsqueeze(0)
+            elif k == "_penalty_lambda" and not isinstance(v, torch.Tensor):
+                v = torch.as_tensor(v)
             setattr(self, k, v)
         setup_attrs = []
         optim = tmp_dict.get("_optimizer", None)
@@ -665,7 +685,7 @@ class _Synthesis(abc.ABC):
                 elif attr is not None:
                     setattr(self, k, move(attr, k))
 
-    def _repr_format(self, attrs: list[str]) -> str:
+    def _repr_format(self, attrs: list[str], explicit_tensors: list[str] = []) -> str:
         """
         Help format __repr__ output.
 
@@ -679,6 +699,10 @@ class _Synthesis(abc.ABC):
         ----------
         attrs
             Attributes to display.
+        explicit_tensors
+            For tensor attributes, we only show their shape and dtype. For any attribute
+            whose name is in this list, we instead show their values. Intended for
+            ``penalty_lambda``.
 
         Returns
         -------
@@ -689,7 +713,7 @@ class _Synthesis(abc.ABC):
         tab = "  "
         for name in attrs:
             val = eval(f"self.{name}")
-            if isinstance(val, torch.Tensor):
+            if isinstance(val, torch.Tensor) and name not in explicit_tensors:
                 repr_str += f"{tab}{name} = {val.shape} ({val.dtype}),\n"
             else:
                 try:
@@ -711,20 +735,20 @@ class _OptimizedSynthesis(_Synthesis):
     Parameters
     ----------
     penalty_function
-            A function applied to the metamer during optimization, that returns
-            a scalar penalty to be minimized. By penalizing certain properties of
-            the image, like pixels values outside an allowed range, we can constrain
-            those image properties. See :ref:`metamer-nb` in the documentation for
-            details and examples.
+        A function applied to the metamer during optimization, that returns
+        a scalar penalty to be minimized, or a list of such functions. By penalizing
+        certain properties of the image, like pixels values outside an allowed range,
+        we can constrain those image properties. See :ref:`how-to-penalty` in the
+        documentation for details and examples.
     penalty_lambda
-        Weight of the penalty term. Must be non-negative.
+        Weight of the penalty term. Must be non-negative. If a single value, applies
+        equally to all penalty functions. If a list, must be of the same length as
+        ``penalty_function`` and will be multiplied in order.
     """
 
     def __init__(
         self,
-        penalty_function: Callable[
-            [torch.Tensor], torch.Tensor
-        ] = regularize.penalize_range,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
         penalty_lambda: float = 0.1,
     ):
         super().__init__()
@@ -736,8 +760,14 @@ class _OptimizedSynthesis(_Synthesis):
         self._optimizer = None
         self._current_loss = None
         self._current_penalty = None
+        if not isinstance(penalty_function, Penalties):
+            penalty_function = Penalties(penalty_function)
         self._penalty_function = penalty_function
-        if penalty_lambda < 0:
+        # Initialize as float64 to avoid losing precision (standard python
+        # floats are float64, see
+        # https://docs.python.org/3/tutorial/floatingpoint.html#representation-error)
+        penalty_lambda = torch.as_tensor(penalty_lambda, dtype=torch.float64)
+        if (penalty_lambda < 0).any():
             raise Exception("penalty_lambda must be non-negative!")
         self._penalty_lambda = penalty_lambda
 
@@ -1250,10 +1280,9 @@ class _OptimizedSynthesis(_Synthesis):
             else:
                 # compute current penalty, no need to compute gradient
                 with torch.no_grad():
-                    current_penalty = self.penalty_function(synth_attr).item()
-        return torch.as_tensor(
+                    current_penalty = self.penalty_function(synth_attr).to("cpu")
+        return torch.stack(
             [*self._penalties, current_penalty],
-            dtype=self.image.dtype,
         )
 
     @property

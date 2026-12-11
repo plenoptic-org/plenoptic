@@ -1,3 +1,4 @@
+import re
 from collections import OrderedDict
 from contextlib import nullcontext as does_not_raise
 from math import pi
@@ -12,7 +13,7 @@ from numpy.random import randint
 from skimage import color
 
 import plenoptic as po
-from conftest import DEVICE, IMG_DIR
+from conftest import DEVICE, IMG_DIR, PenaltyModule
 from plenoptic.tensors import _check_tensor_equality
 
 
@@ -796,82 +797,6 @@ class TestValidate:
     def test_remove_grad(self, model):
         po.validate.validate_model(model, device=DEVICE)
 
-    # Penalty validation tests
-    def test_validate_penalty_inputs(self):
-        def bad_penalty(x, y):
-            return (x - y).abs().sum()
-
-        with pytest.raises(
-            TypeError,
-            match="penalty_function should be callable and accept a tensor as input",
-        ):
-            po.validate.validate_penalty(bad_penalty, device=DEVICE)
-
-    def test_validate_penalty_output_shape(self):
-        def nonscalar_penalty(x):
-            return x
-
-        with pytest.raises(
-            ValueError, match="penalty_function should return a scalar value"
-        ):
-            po.validate.validate_penalty(nonscalar_penalty, device=DEVICE)
-
-    def test_validate_penalty_learnable(self):
-        class LearnablePenalty(torch.nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.scale = torch.nn.Parameter(torch.ones(1, device=DEVICE))
-
-            def forward(self, x):
-                return (x * self.scale).sum()
-
-        penalty = LearnablePenalty().eval()
-        with pytest.raises(
-            ValueError,
-            match="penalty_function adds gradient to input",
-        ):
-            po.validate.validate_penalty(penalty, device=DEVICE)
-
-    def test_validate_penalty_detach(self):
-        def detach_penalty(x):
-            return x.detach().sum()
-
-        with pytest.raises(
-            ValueError, match="penalty_function strips gradient from input"
-        ):
-            po.validate.validate_penalty(detach_penalty, device=DEVICE)
-
-    def test_validate_penalty_complex_output(self):
-        def complex_penalty(x):
-            x_sum = x.sum()
-            return x_sum + 1j * x_sum
-
-        with pytest.raises(
-            TypeError,
-            match="penalty_function must return a float output",
-        ):
-            po.validate.validate_penalty(complex_penalty, device=DEVICE)
-
-    def test_validate_penalty_precision(self):
-        def dtype_penalty(x):
-            return x.to(torch.float64).sum()
-
-        with pytest.raises(
-            TypeError,
-            match="penalty_function should not change precision",
-        ):
-            po.validate.validate_penalty(dtype_penalty, device=DEVICE)
-
-    def test_validate_penalty_non_tensor(self):
-        def numpy_penalty(x):
-            return x.detach().cpu().numpy().sum()
-
-        with pytest.raises(
-            ValueError,
-            match="penalty_function does not return a torch.Tensor object",
-        ):
-            po.validate.validate_penalty(numpy_penalty, device=DEVICE)
-
     @pytest.mark.parametrize(
         "model",
         ["PortillaSimoncelli"],
@@ -1147,3 +1072,315 @@ class TestEqualityChecks:
     def test_device(self, einstein_img):
         with pytest.raises(ValueError, match="Different device"):
             _check_tensor_equality(einstein_img.to("cuda"), einstein_img.to("cpu"))
+
+    @pytest.mark.parametrize("position", [0, 1])
+    @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+    def test_scalar(self, position, dtype):
+        x = torch.as_tensor(0.1, dtype=torch.float64, device=DEVICE)
+        args = [x, x]
+        args[position] = 0.1
+        _check_tensor_equality(*args)
+
+    def test_both_scalars(self):
+        with pytest.raises(TypeError, match="At least one of x, y must be a Tensor"):
+            _check_tensor_equality(0.1, 0.1)
+
+    @pytest.mark.parametrize("position", [0, 1])
+    def test_nonnumeric(self, position):
+        x = torch.as_tensor(0.1, dtype=torch.float64, device=DEVICE)
+        args = [x, x]
+        args[position] = "hi"
+        if position == 0:
+            failed = "x"
+        elif position == 1:
+            failed = "y"
+        match_str = rf"{failed} is not a Tensor, float, or int"
+        with pytest.raises(TypeError, match=match_str):
+            _check_tensor_equality(*args)
+
+
+class TestPenalties:
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
+    def test_Penalties_to(self):
+        img = torch.randn((1, 1, 32, 32), device="cpu")
+        p = po.regularize.Penalties(PenaltyModule())
+        p(img)
+        img = img.to("cuda")
+        with pytest.raises(
+            RuntimeError, match=r"Input type \(torch.cuda.FloatTensor\)"
+        ):
+            p(img)
+        p.to("cuda")
+        p(img)
+
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
+    def test_Penalties_multi_modules_to(self, penalty_module_one, penalty_module_two):
+        img = torch.randn((1, 1, 32, 32), device="cpu")
+        p = po.regularize.Penalties([PenaltyModule(), PenaltyModule()])
+        p(img)
+        img = img.to("cuda")
+        with pytest.raises(
+            RuntimeError, match=r"Input type \(torch.cuda.FloatTensor\)"
+        ):
+            p(img)
+        p.to("cuda")
+        p(img)
+
+    def test_Penalties_multi_modules(
+        self, penalty_module_one, penalty_module_two, einstein_img
+    ):
+        # check that these give different values, which means we are properly
+        # tracking the two instances.
+        p = po.regularize.Penalties([penalty_module_one, penalty_module_two])
+        pvals = p(einstein_img)
+        assert not torch.allclose(pvals.diff(), torch.as_tensor([0.0], device=DEVICE))
+
+    def test_Penalties_one_value_list(self, einstein_img):
+        p_list = po.regularize.Penalties([po.regularize.penalize_range])
+        p = po.regularize.Penalties(po.regularize.penalize_range)
+        torch.testing.assert_close(p_list(einstein_img), p(einstein_img))
+        assert p.names == p_list.names
+        assert p.penalty_functions == p_list.penalty_functions
+
+    def test_Penalties_init_names_errors(self):
+        with pytest.raises(ValueError, match="penalty_functions and names must have"):
+            po.regularize.Penalties(po.regularize.penalize_range, ["hi", "there"])
+        with pytest.raises(ValueError, match="penalty_functions and names must have"):
+            po.regularize.Penalties(
+                [po.regularize.penalize_range, po.regularize.penalize_range], ["hi"]
+            )
+
+    def test_Penalties_init_names(self):
+        p = po.regularize.Penalties(po.regularize.penalize_range)
+        expected_str = "penalize_range"
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties(po.regularize.penalize_range, ["hi"])
+        expected_str = "hi"
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties([po.regularize.penalize_range], ["hi"])
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties(
+            [po.regularize.penalize_range, po.regularize.penalize_range],
+            ["hi", "there"],
+        )
+        expected_str = r"\[\n  0: hi,\n  1: there,\n\]"
+        assert re.match(expected_str, repr(p))
+        p = po.regularize.Penalties(
+            [po.regularize.penalize_range, po.regularize.penalize_range], ["hi", None]
+        )
+        expected_str = r"\[\n  0: hi,\n  1: penalize_range,\n\]"
+        assert re.match(expected_str, repr(p))
+
+    def test_Penalties_validate_wrong_shape(self, penalty_module_wrong_shape):
+        # can't catch this at init, but validate will
+        p = po.regularize.Penalties(penalty_module_wrong_shape)
+        match_str = "Each penalty_function must return a single scalar"
+        with pytest.raises(ValueError, match=match_str):
+            po.validate.validate_penalty(p, device=DEVICE)
+
+    def test_Penalties_wrong_shape_multi_modules(
+        self, penalty_module_wrong_shape, penalty_module_one, einstein_img
+    ):
+        # can't catch this at init, but can at forward
+        p = po.regularize.Penalties([penalty_module_one, penalty_module_wrong_shape])
+        match_str = "Each component of Penalties must return a scalar"
+        with pytest.raises(ValueError, match=match_str):
+            p(einstein_img)
+
+    def test_validate_wrong_shape_multi_modules(
+        self,
+        penalty_module_wrong_shape,
+        penalty_module_one,
+    ):
+        match_str = "Each penalty_function must return a single scalar"
+        with pytest.raises(ValueError, match=match_str):
+            po.validate.validate_penalty(
+                [penalty_module_one, penalty_module_wrong_shape], device=DEVICE
+            )
+
+    def test_validate_wrong_shape_multi_modules_same(
+        self,
+        penalty_module_wrong_shape,
+    ):
+        # if we have multiple penalty functions that all return >1 value, but
+        # it's the same shape, only validate can catch it, not Penalties
+        match_str = "Each penalty_function must return a single scalar"
+        with pytest.raises(ValueError, match=match_str):
+            po.validate.validate_penalty(
+                [penalty_module_wrong_shape, penalty_module_wrong_shape], device=DEVICE
+            )
+
+    @pytest.mark.parametrize("input_type", ["funcs", "modules"])
+    @pytest.mark.parametrize(
+        "penalty_lambda", [[0.1, 0.2], torch.as_tensor([0.1, 0.2])]
+    )
+    def test_validate_multi_lambda_one_function(
+        self, penalty_module_one, input_type, penalty_lambda
+    ):
+        def test_func(x):
+            return x.mean()
+
+        if input_type == "funcs":
+            p1 = test_func
+        elif input_type == "modules":
+            p1 = penalty_module_one
+        match_str = "Got 1 penalty_function and 2 penalty_lambdas"
+        with pytest.raises(ValueError, match=match_str):
+            po.validate.validate_penalty(
+                p1, device=DEVICE, penalty_lambda=penalty_lambda
+            )
+
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    @pytest.mark.parametrize(
+        "penalty_lambda", [[0.1, 0.2], torch.as_tensor([0.1, 0.2])]
+    )
+    def test_validate_multi_lambda_multi_functions(
+        self, penalty_module_one, penalty_module_two, input_type, penalty_lambda
+    ):
+        def test_func(x):
+            return x.mean()
+
+        if input_type == "funcs":
+            p1 = test_func
+            p2 = test_func
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+        elif input_type == "mixed":
+            p1 = test_func
+            p2 = penalty_module_two
+        po.validate.validate_penalty(
+            [p1, p2], device=DEVICE, penalty_lambda=penalty_lambda
+        )
+
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    @pytest.mark.parametrize(
+        "penalty_lambda", [[0.1, 0.2, 0.3], torch.as_tensor([0.1, 0.2, 0.3])]
+    )
+    def test_validate_multi_lambda_multi_functions_fail(
+        self, penalty_module_one, penalty_module_two, input_type, penalty_lambda
+    ):
+        def test_func(x):
+            return x.mean()
+
+        if input_type == "funcs":
+            p1 = test_func
+            p2 = test_func
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+        elif input_type == "mixed":
+            p1 = test_func
+            p2 = penalty_module_two
+        match_str = "Must have either one penalty_lambda per function or one lambda"
+        with pytest.raises(ValueError, match=match_str):
+            po.validate.validate_penalty(
+                [p1, p2], device=DEVICE, penalty_lambda=penalty_lambda
+            )
+
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    @pytest.mark.parametrize("penalty_lambda", [None, 0.1, torch.as_tensor(0.1)])
+    def test_validate_one_lambda_multi_functions(
+        self, penalty_module_one, penalty_module_two, input_type, penalty_lambda
+    ):
+        def test_func(x):
+            return x.mean()
+
+        if input_type == "funcs":
+            p1 = test_func
+            p2 = test_func
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+        elif input_type == "mixed":
+            p1 = test_func
+            p2 = penalty_module_two
+        po.validate.validate_penalty(
+            [p1, p2], device=DEVICE, penalty_lambda=penalty_lambda
+        )
+
+    def test_validate_inputs(self):
+        def bad_penalty(x, y):
+            return (x - y).abs().sum()
+
+        with pytest.raises(
+            TypeError,
+            match="penalty_function should be callable and accept a tensor as input",
+        ):
+            po.validate.validate_penalty(bad_penalty, device=DEVICE)
+
+    def test_validate_output_shape(self):
+        def nonscalar_penalty(x):
+            return x
+
+        with pytest.raises(
+            ValueError, match="Each penalty_function must return a single scalar"
+        ):
+            po.validate.validate_penalty(nonscalar_penalty, device=DEVICE)
+
+    def test_validate_learnable(self):
+        class LearnablePenalty(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.scale = torch.nn.Parameter(torch.ones(1, device=DEVICE))
+
+            def forward(self, x):
+                return (x * self.scale).sum()
+
+        penalty = LearnablePenalty().eval()
+        with pytest.raises(
+            ValueError,
+            match="penalty_function adds gradient to input",
+        ):
+            po.validate.validate_penalty(penalty, device=DEVICE)
+
+    def test_validate_detach(self):
+        def detach_penalty(x):
+            return x.detach().sum()
+
+        with pytest.raises(
+            ValueError, match="penalty_function strips gradient from input"
+        ):
+            po.validate.validate_penalty(detach_penalty, device=DEVICE)
+
+    def test_validate_complex_output(self):
+        def complex_penalty(x):
+            x_sum = x.sum()
+            return x_sum + 1j * x_sum
+
+        with pytest.raises(
+            TypeError,
+            match="penalty_function must return a float output",
+        ):
+            po.validate.validate_penalty(complex_penalty, device=DEVICE)
+
+    def test_validate_precision(self):
+        def dtype_penalty(x):
+            return x.to(torch.float64).sum()
+
+        with pytest.raises(
+            TypeError,
+            match="penalty_function should not change precision",
+        ):
+            po.validate.validate_penalty(dtype_penalty, device=DEVICE)
+
+    def test_validate_non_tensor(self):
+        def numpy_penalty(x):
+            return x.detach().cpu().numpy().sum()
+
+        with pytest.raises(
+            ValueError,
+            match="penalty_function does not return a torch.Tensor object",
+        ):
+            po.validate.validate_penalty(numpy_penalty, device=DEVICE)
+
+    def test_validate_return_none(self):
+        # this can happen if someone forgets to include a return statement
+        def none_penalty(x):
+            return None
+
+        with pytest.raises(
+            ValueError,
+            match="penalty_function does not return a torch.Tensor object",
+        ):
+            po.validate.validate_penalty(none_penalty, device=DEVICE)

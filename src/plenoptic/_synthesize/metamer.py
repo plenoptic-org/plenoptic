@@ -16,9 +16,10 @@ import torch
 from torch import Tensor
 from tqdm.auto import tqdm
 
-from .. import loss, regularize
+from .. import loss
 from ..convergence import _coarse_to_fine_enough, _loss_convergence
 from ..process import signal
+from ..regularize import Penalties, PenaltyType, penalize_range
 from ..validate import (
     validate_coarse_to_fine,
     validate_input,
@@ -57,12 +58,14 @@ class Metamer(_OptimizedSynthesis):
         in order to determine their loss.
     penalty_function
         A function applied to the metamer during optimization, that returns
-        a scalar penalty to be minimized. By penalizing certain properties of
-        the image, like pixels values outside an allowed range, we can constrain
-        those image properties. See :ref:`how-to-penalty` in the
+        a scalar penalty to be minimized, or a list of such functions. By penalizing
+        certain properties of the image, like pixels values outside an allowed range,
+        we can constrain those image properties. See :ref:`how-to-penalty` in the
         documentation for details and examples.
     penalty_lambda
-        Weight of the penalty term. Must be non-negative.
+        Weight of the penalty term. Must be non-negative. If a single value, applies
+        equally to all penalty functions. If a list, must be of the same length as
+        ``penalty_function`` and will be multiplied in order.
 
     References
     ----------
@@ -162,12 +165,13 @@ class Metamer(_OptimizedSynthesis):
         image: Tensor,
         model: torch.nn.Module,
         loss_function: Callable[[Tensor, Tensor], Tensor] = loss.mse,
-        penalty_function: Callable[[Tensor], Tensor] = regularize.penalize_range,
-        penalty_lambda: float = 0.1,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
+        penalty_lambda: float | list[float] | Tensor = 0.1,
     ):
         super().__init__(
             penalty_function=penalty_function, penalty_lambda=penalty_lambda
         )
+        self._penalty_lambda = self._penalty_lambda.to(image.dtype).to(image.device)
         validate_input(image)
         validate_model(
             model,
@@ -175,7 +179,13 @@ class Metamer(_OptimizedSynthesis):
             image_dtype=image.dtype,
             device=image.device,
         )
-        validate_penalty(penalty_function, image.shape, image.dtype, image.device)
+        validate_penalty(
+            self.penalty_function,
+            self.penalty_lambda,
+            image.shape,
+            image.dtype,
+            image.device,
+        )
         self._model = model
         self._image = image
         self._image_shape = image.shape
@@ -446,7 +456,7 @@ class Metamer(_OptimizedSynthesis):
         # compute current loss, no need to compute gradient
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
-            self._current_penalty = self.penalty_function(self.metamer).item()
+            self._current_penalty = self.penalty_function(self.metamer).to("cpu")
 
         pbar.close()
 
@@ -485,7 +495,8 @@ class Metamer(_OptimizedSynthesis):
             metamer = self.metamer
             # if this is empty, then self.metamer hasn't been initialized
             if metamer.numel() == 0:
-                return torch.empty(0), torch.empty(0)
+                empty = torch.empty(0).to(self.penalty_lambda.device)
+                return empty, empty.clone()
         if target_representation is None:
             target_representation = self.target_representation
         metamer_representation = self.model(metamer, **analyze_kwargs)
@@ -587,14 +598,14 @@ class Metamer(_OptimizedSynthesis):
 
         >>> penalty = met.penalty_function(rand_img)
         >>> penalty
-        tensor(11006.5293)
-        >>> loss + met.penalty_lambda * penalty
+        tensor([11006.5293])
+        >>> loss + (met.penalty_lambda * penalty).sum()
         tensor(1100.9663)
         """
         loss, penalty = self._objective_function(
             metamer, target_representation, **analyze_kwargs
         )
-        return loss + self.penalty_lambda * penalty
+        return loss + (self.penalty_lambda * penalty).sum()
 
     def get_progress(
         self,
@@ -692,7 +703,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(0)
         {'losses': tensor(0.0194),
         'iteration': 0,
-        'penalties': tensor(0.),
+        'penalties': tensor([0.]),
         'pixel_change_norm': tensor(2.5326),
         'gradient_norm': tensor(0.0010)}
 
@@ -701,7 +712,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-1)
         {'losses': tensor(0.0132),
         'iteration': 5,
-        'penalties': tensor(0.0174),
+        'penalties': tensor([0.0174]),
         'pixel_change_norm': None,
         'gradient_norm': None}
 
@@ -710,7 +721,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-2)
         {'losses': tensor(0.0145),
         'iteration': 4,
-        'penalties': tensor(0.0180),
+        'penalties': tensor([0.0180]),
         'pixel_change_norm': tensor(2.2698),
         'gradient_norm': tensor(0.0268)}
 
@@ -722,7 +733,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-1)
         {'losses': tensor(0.0124),
         'iteration': 5,
-        'penalties': tensor(0.0168),
+        'penalties': tensor([0.0168]),
         'pixel_change_norm': None,
         'gradient_norm': None,
         'saved_metamer': tensor([[[[0.4554, ...]]]], grad_fn=<SelectBackward0>),
@@ -740,7 +751,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-3)
         {'losses': tensor(0.0152),
         'iteration': 3,
-        'penalties': tensor(0.0182),
+        'penalties': tensor([0.0182]),
         'pixel_change_norm': tensor(2.3592),
         'gradient_norm': tensor(0.0269),
         'saved_metamer': tensor([[[[0.8532, ...]]]], grad_fn=<SelectBackward0>),
@@ -752,7 +763,7 @@ class Metamer(_OptimizedSynthesis):
         >>> met.get_progress(-3, iteration_selection="floor")
         {'losses': tensor(0.0152),
         'iteration': 3,
-        'penalties': tensor(0.0182),
+        'penalties': tensor([0.0182]),
         'pixel_change_norm': tensor(2.3592),
         'gradient_norm': tensor(0.0269),
         'saved_metamer': tensor([[[[ 0.8730, ...]]]], grad_fn=<SelectBackward0>),
@@ -783,9 +794,9 @@ class Metamer(_OptimizedSynthesis):
         """
         self.optimizer.zero_grad()
         loss, penalty = self._objective_function()
-        loss = loss + self.penalty_lambda * penalty
+        loss = loss + (self.penalty_lambda * penalty).sum()
         loss.backward(retain_graph=False)
-        self._penalty_tmp.append(penalty.item())
+        self._penalty_tmp.append(penalty)
         return loss.item()
 
     def _optimizer_step(self, pbar: tqdm) -> Tensor:
@@ -815,7 +826,7 @@ class Metamer(_OptimizedSynthesis):
         self._losses.append(loss)
         # ... grab the first one. This also allows the stored penalty to line up with
         # penalty_function(saved_metamer)
-        self._penalties.append(self._penalty_tmp[0])
+        self._penalties.append(self._penalty_tmp[0].detach().to("cpu"))
 
         grad_norm = torch.linalg.vector_norm(
             self.metamer.grad.data, ord=2, dim=None
@@ -834,11 +845,12 @@ class Metamer(_OptimizedSynthesis):
         ).item()
         self._pixel_change_norm.append(pixel_change_norm)
         # add extra info here if you want it to show up in progress bar
+        penalty_display = ", ".join([f"{p:.04e}" for p in self._penalties[-1]])
         pbar.set_postfix(
             OrderedDict(
                 loss=f"{self._losses[-1]:.04e}",
                 learning_rate=self.optimizer.param_groups[0]["lr"],
-                penalty=f"{self._penalties[-1]:.04e}",
+                penalty=f"[{penalty_display}]",
                 gradient_norm=f"{grad_norm:.04e}",
                 pixel_change_norm=f"{pixel_change_norm:.04e}",
             )
@@ -990,7 +1002,13 @@ class Metamer(_OptimizedSynthesis):
         >>> met.model(met.image).dtype
         torch.float64
         """  # numpydoc ignore=PR01,PR02
-        attrs = ["_image", "_target_representation", "_metamer", "_saved_metamer"]
+        attrs = [
+            "_image",
+            "_target_representation",
+            "_metamer",
+            "_saved_metamer",
+            "_penalty_lambda",
+        ]
         super().to(*args, attrs=attrs, **kwargs)
         # try to call .to() on model. this should work, but it might fail if e.g., this
         # a custom model that doesn't inherit torch.nn.Module
@@ -1291,7 +1309,8 @@ class Metamer(_OptimizedSynthesis):
     def __repr__(self) -> str:
         # numpydoc ignore=GL08
         return super()._repr_format(
-            ["image", "model", "loss_function", "penalty_function", "penalty_lambda"]
+            ["image", "model", "loss_function", "penalty_function", "penalty_lambda"],
+            ["penalty_lambda"],
         )
 
     @property
@@ -1439,12 +1458,14 @@ class MetamerCTF(Metamer):
         in order to determine their loss.
     penalty_function
         A function applied to the metamer during optimization, that returns
-        a scalar penalty to be minimized. By penalizing certain properties of
-        the image, like pixels values outside an allowed range, we can constrain
-        those image properties. See :ref:`how-to-penalty` in the
+        a scalar penalty to be minimized, or a list of such functions. By penalizing
+        certain properties of the image, like pixels values outside an allowed range,
+        we can constrain those image properties. See :ref:`how-to-penalty` in the
         documentation for details and examples.
     penalty_lambda
-        Strength of the penalty term. Must be non-negative.
+        Weight of the penalty term. Must be non-negative. If a single value, applies
+        equally to all penalty functions. If a list, must be of the same length as
+        ``penalty_function`` and will be multiplied in order.
     coarse_to_fine
         - ``"together"``: start with the coarsest scale, then gradually
           add each finer scale.
@@ -1506,7 +1527,7 @@ class MetamerCTF(Metamer):
         image: Tensor,
         model: torch.nn.Module,
         loss_function: Callable[[Tensor, Tensor], Tensor] = loss.mse,
-        penalty_function: Callable[[Tensor], Tensor] = regularize.penalize_range,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
         penalty_lambda: float = 0.1,
         coarse_to_fine: Literal["together", "separate"] = "together",
     ):
@@ -1765,7 +1786,7 @@ class MetamerCTF(Metamer):
         # compute current loss, no need to compute gradient.
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
-            self._current_penalty = self.penalty_function(self.metamer).item()
+            self._current_penalty = self.penalty_function(self.metamer).to("cpu")
 
         pbar.close()
 
@@ -1839,6 +1860,7 @@ class MetamerCTF(Metamer):
             with torch.no_grad():
                 overall_loss = self.objective_function(None, None).item()
 
+        self._penalty_tmp = []
         loss = self.optimizer.step(self._closure)
         if self.scales[0] == "all":
             # then the loss computed above includes all scales
@@ -1846,7 +1868,7 @@ class MetamerCTF(Metamer):
 
         self._scales_loss.append(loss)
         self._losses.append(overall_loss)
-        self._penalties.append(self._penalty_tmp)
+        self._penalties.append(self._penalty_tmp[0].detach().to("cpu"))
 
         grad_norm = torch.linalg.vector_norm(self.metamer.grad.data, ord=2, dim=None)
         self._gradient_norm.append(grad_norm.item())
@@ -1863,11 +1885,12 @@ class MetamerCTF(Metamer):
         )
         self._pixel_change_norm.append(pixel_change_norm.item())
         # add extra info here if you want it to show up in progress bar
+        penalty_display = ", ".join([f"{p:.04e}" for p in self._penalties[-1]])
         pbar.set_postfix(
             OrderedDict(
                 loss=f"{overall_loss:.04e}",
                 learning_rate=self.optimizer.param_groups[0]["lr"],
-                penalty=f"{self._penalties[-1]:.04e}",
+                penalty=f"[{penalty_display}]",
                 gradient_norm=f"{grad_norm.item():.04e}",
                 pixel_change_norm=f"{pixel_change_norm.item():.04e}",
                 current_scale=self.scales[0],
@@ -1923,10 +1946,10 @@ class MetamerCTF(Metamer):
         loss, penalty = self._objective_function(
             self.metamer, target_rep, **analyze_kwargs
         )
-        loss = loss + self.penalty_lambda * penalty
+        loss = loss + (self.penalty_lambda * penalty).sum()
         loss.backward(retain_graph=False)
 
-        self._penalty_tmp = penalty.item()
+        self._penalty_tmp.append(penalty)
         return loss.item()
 
     def _check_convergence(
@@ -2240,7 +2263,8 @@ class MetamerCTF(Metamer):
                 "penalty_function",
                 "penalty_lambda",
                 "coarse_to_fine",
-            ]
+            ],
+            ["penalty_lambda"],
         )
 
     @property

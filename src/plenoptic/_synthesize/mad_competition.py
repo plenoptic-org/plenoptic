@@ -20,8 +20,8 @@ import torch
 from torch import Tensor
 from tqdm.auto import tqdm
 
-from .. import regularize
 from ..convergence import _loss_convergence
+from ..regularize import Penalties, PenaltyType, penalize_range
 from ..validate import validate_input, validate_metric, validate_penalty
 from .synthesis import _OptimizedSynthesis
 
@@ -70,13 +70,15 @@ class MADCompetition(_OptimizedSynthesis):
         ``optimized_metric`` loss. If ``None``, we pick a value so the two
         initial losses are approximately equal in magnitude.
     penalty_function
-        A function applied to the MAD image during optimization, that returns
-        a scalar penalty to be minimized. By penalizing certain properties of
-        the image, like pixels values outside an allowed range, we can constrain
-        those image properties. See :ref:`how-to-penalty` in the
+        A function applied to the metamer during optimization, that returns
+        a scalar penalty to be minimized, or a list of such functions. By penalizing
+        certain properties of the image, like pixels values outside an allowed range,
+        we can constrain those image properties. See :ref:`how-to-penalty` in the
         documentation for details and examples.
     penalty_lambda
-        Weight of the penalty term. Must be non-negative.
+        Weight of the penalty term. Must be non-negative. If a single value, applies
+        equally to all penalty functions. If a list, must be of the same length as
+        ``penalty_function`` and will be multiplied in order.
 
     References
     ----------
@@ -187,12 +189,13 @@ class MADCompetition(_OptimizedSynthesis):
         reference_metric: torch.nn.Module | Callable[[Tensor, Tensor], Tensor],
         minmax: Literal["min", "max"],
         metric_tradeoff_lambda: float | None = None,
-        penalty_function: Callable[[Tensor], Tensor] = regularize.penalize_range,
+        penalty_function: PenaltyType | list[PenaltyType] | Penalties = penalize_range,
         penalty_lambda: float = 0.1,
     ):
         super().__init__(
             penalty_function=penalty_function, penalty_lambda=penalty_lambda
         )
+        self._penalty_lambda = self._penalty_lambda.to(image.dtype).to(image.device)
         validate_input(image)
         validate_metric(
             optimized_metric,
@@ -206,7 +209,13 @@ class MADCompetition(_OptimizedSynthesis):
             image_dtype=image.dtype,
             device=image.device,
         )
-        validate_penalty(penalty_function, image.shape, image.dtype, image.device)
+        validate_penalty(
+            self.penalty_function,
+            self.penalty_lambda,
+            image.shape,
+            image.dtype,
+            image.device,
+        )
         self._optimized_metric = optimized_metric
         self._reference_metric = reference_metric
         self._image = image.detach()
@@ -486,7 +495,7 @@ class MADCompetition(_OptimizedSynthesis):
         with torch.no_grad():
             self._current_loss = self.objective_function().item()
             sm, fm, penalty = self._objective_function()
-            self._current_penalty = penalty.item()
+            self._current_penalty = penalty.to("cpu")
             self._current_ref_metric = fm.item()
             self._current_opt_metric = sm.item()
 
@@ -527,7 +536,8 @@ class MADCompetition(_OptimizedSynthesis):
             mad_image = self.mad_image
             # if this is empty, then self.mad_image hasn't been initialized
             if mad_image.numel() == 0:
-                return torch.empty(0), torch.empty(0), torch.empty(0)
+                empty = torch.empty(0).to(self.penalty_lambda.device)
+                return empty, empty.clone(), empty.clone()
         sm = self.optimized_metric(image, mad_image)
         fm = self.reference_metric(image, mad_image)
         penalty = self.penalty_function(mad_image)
@@ -621,11 +631,11 @@ class MADCompetition(_OptimizedSynthesis):
         >>> init_ref_loss = mad.reference_metric_loss[0]
         >>> penalty = mad.penalties[-1]
         >>> opt_loss, ref_loss, penalty
-        (tensor(0.7615), tensor(0.0187), tensor(2.2383))
+        (tensor(0.7615), tensor(0.0187), tensor([2.2383]))
         >>> # We maximize opt_loss by minizimizing its negative
         >>> opt_comp = {"min": 1, "max": -1}[mad.minmax] * opt_loss
         >>> ref_comp = mad.metric_tradeoff_lambda * (ref_loss - init_ref_loss).pow(2)
-        >>> penalty_comp = mad.penalty_lambda * penalty
+        >>> penalty_comp = (mad.penalty_lambda * penalty).sum()
         >>> opt_comp + ref_comp + penalty_comp
         tensor(-0.5369)
         >>> mad.objective_function()
@@ -639,7 +649,7 @@ class MADCompetition(_OptimizedSynthesis):
         return (
             synth_target * sm
             + self.metric_tradeoff_lambda * fixed_loss
-            + self.penalty_lambda * penalty
+            + (self.penalty_lambda * penalty).sum()
         )
 
     def get_progress(
@@ -737,7 +747,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(0)
         {'losses': tensor(-0.0142),
         'iteration': 0,
-        'penalties': tensor(5.8395),
+        'penalties': tensor([5.8395]),
         'pixel_change_norm': tensor(2.5577),
         'gradient_norm': tensor(0.4831),
         'reference_metric_loss': tensor(0.0100),
@@ -748,7 +758,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-1)
         {'losses': tensor(-0.5369),
         'iteration': 5,
-        'penalties': tensor(2.2383),
+        'penalties': tensor([2.2383]),
         'pixel_change_norm': None,
         'gradient_norm': None,
         'reference_metric_loss': tensor(0.0187),
@@ -759,7 +769,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-2)
         {'losses': tensor(-0.4603),
         'iteration': 4,
-        'penalties': tensor(2.7274),
+        'penalties': tensor([2.7274]),
         'pixel_change_norm': tensor(2.4336),
         'gradient_norm': tensor(0.3309),
         'reference_metric_loss': tensor(0.0167),
@@ -773,7 +783,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-1)
         {'losses': tensor(-0.5298),
         'iteration': 5,
-        'penalties': tensor(2.3197),
+        'penalties': tensor([2.3197]),
         'pixel_change_norm': None,
         'gradient_norm': None,
         'reference_metric_loss': tensor(0.0187),
@@ -795,7 +805,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-3)
         {'losses': tensor(-0.3482),
         'iteration': 3,
-        'penalties': tensor(3.5309),
+        'penalties': tensor([3.5309]),
         'pixel_change_norm': tensor(2.4719),
         'gradient_norm': tensor(0.3763),
         'reference_metric_loss': tensor(0.0147),
@@ -809,7 +819,7 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.get_progress(-3, iteration_selection="floor")
         {'losses': tensor(-0.3482),
         'iteration': 3,
-        'penalties': tensor(3.5309),
+        'penalties': tensor([3.5309]),
         'pixel_change_norm': tensor(2.4719),
         'gradient_norm': tensor(0.3763),
         'reference_metric_loss': tensor(0.0147),
@@ -849,12 +859,12 @@ class MADCompetition(_OptimizedSynthesis):
         loss = (
             synth_target * sm
             + self.metric_tradeoff_lambda * fixed_loss
-            + self.penalty_lambda * penalty
+            + (self.penalty_lambda * penalty).sum()
         )
         loss.backward(retain_graph=False)
         self._reference_metric_tmp.append(fm.item())
         self._optimized_metric_tmp.append(sm.item())
-        self._penalty_tmp.append(penalty.item())
+        self._penalty_tmp.append(penalty)
         return loss.item()
 
     def _optimizer_step(self, pbar: tqdm) -> Tensor:
@@ -886,7 +896,7 @@ class MADCompetition(_OptimizedSynthesis):
         self._losses.append(loss)
         # ... grab the first one. This also allows the stored penalty to line up with
         # penalty_function(saved_mad_image). (and same for metrics)
-        self._penalties.append(self._penalty_tmp[0])
+        self._penalties.append(self._penalty_tmp[0].detach().to("cpu"))
         self._reference_metric_loss.append(self._reference_metric_tmp[0])
         self._optimized_metric_loss.append(self._optimized_metric_tmp[0])
 
@@ -908,11 +918,12 @@ class MADCompetition(_OptimizedSynthesis):
         self._pixel_change_norm.append(pixel_change_norm)
 
         # add extra info here if you want it to show up in progress bar
+        penalty_display = ", ".join([f"{p:.04e}" for p in self._penalties[-1]])
         pbar.set_postfix(
             OrderedDict(
                 loss=f"{loss:.04e}",
                 learning_rate=self.optimizer.param_groups[0]["lr"],
-                penalty=f"{self._penalties[-1]:.04e}",
+                penalty=f"[{penalty_display}]",
                 gradient_norm=f"{grad_norm:.04e}",
                 pixel_change_norm=f"{pixel_change_norm:.04e}",
                 reference_metric=f"{self._reference_metric_loss[-1]:.04e}",
@@ -1062,7 +1073,13 @@ class MADCompetition(_OptimizedSynthesis):
         >>> mad.optimized_metric(mad.image, torch.rand_like(mad.image)).dtype
         torch.float64
         """  # numpydoc ignore=PR01,PR02
-        attrs = ["_initial_image", "_image", "_mad_image", "_saved_mad_image"]
+        attrs = [
+            "_initial_image",
+            "_image",
+            "_mad_image",
+            "_saved_mad_image",
+            "_penalty_lambda",
+        ]
         super().to(*args, attrs=attrs, **kwargs)
         # if the metrics are Modules, then we should pass them as well. If
         # they're functions then nothing needs to be done.
@@ -1282,7 +1299,8 @@ class MADCompetition(_OptimizedSynthesis):
                 "metric_tradeoff_lambda",
                 "penalty_function",
                 "penalty_lambda",
-            ]
+            ],
+            ["penalty_lambda"],
         )
 
     @property

@@ -45,6 +45,36 @@ class ColorModel(torch.nn.Module):
         return self.conv(x)
 
 
+class PenaltyModule(torch.nn.Module):
+    def __init__(self, std=31, pad_mode="reflect", wrong_shape=False):
+        super().__init__()
+        self.model = po.models.Gaussian(std, pad_mode=pad_mode, cache_filt=True)
+        po.remove_grad(self.model)
+        self.wrong_shape = wrong_shape
+        self.eval()
+
+    def forward(self, x):
+        rep = self.model(x).mean()
+        if self.wrong_shape:
+            rep = rep.repeat(2)
+        return rep
+
+
+@pytest.fixture(scope="package")
+def penalty_module_one():
+    return PenaltyModule().to(DEVICE)
+
+
+@pytest.fixture(scope="package")
+def penalty_module_two():
+    return PenaltyModule(15, "circular").to(DEVICE)
+
+
+@pytest.fixture(scope="package")
+def penalty_module_wrong_shape():
+    return PenaltyModule(wrong_shape=True).to(DEVICE)
+
+
 @pytest.fixture(scope="package")
 def curie_img():
     return po.load_images(IMG_DIR / "256" / "curie.pgm").to(DEVICE)
