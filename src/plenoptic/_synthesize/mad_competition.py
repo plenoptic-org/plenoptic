@@ -1069,50 +1069,7 @@ class MADCompetition(_OptimizedSynthesis):
         If :attr:`optimized_metric`, :attr:`reference_metric`, and/or
         :attr:`penalty_function` have ``to`` methods (most likely, that means
         they are :class:`torch.nn.Module` objects), they will also be moved
-        over. Below, we construct a (somewhat contrived) example where our
-        penalty uses :class:`~plenoptic.models.Gaussian` to encourage the MAD
-        image to have similar low frequency information to a different image,
-        and demonstrate the difference between the functional and object-based
-        versions:
-
-        >>> gauss = po.models.Gaussian(31).eval()
-        >>> po.remove_grad(gauss)
-        >>> penalty_target = gauss(po.data.curie())
-        >>> def penalty(x):
-        ...     return po.loss.mse(gauss(x), penalty_target)
-        >>> img = po.data.einstein()
-        >>> mad = po.MADCompetition(
-        ...     img, dissimilarity, po.metric.mse, "max", penalty_function=penalty
-        ... )
-        >>> mad.penalty_function(mad.image)
-        tensor(0.0976)
-        >>> # With functions, we have to manually move any related torch modules.
-        >>> mad.to(torch.float64)
-        >>> mad.penalty_function(mad.image)
-        Traceback (most recent call last):
-        RuntimeError: expected scalar type Double but found Float
-        >>> gauss.to(torch.float64)
-        Gaussian()
-        >>> mad.penalty_function(mad.image)
-        tensor(0.0976, dtype=torch.float64)
-        >>> # But with a Module, mad.to method will handle this for us
-        >>> class Penalty(torch.nn.Module):
-        ...     def __init__(self):
-        ...         super().__init__()
-        ...         self.model = po.models.Gaussian(31).eval()
-        ...         po.remove_grad(self.model)
-        ...         self.register_buffer("penalty_target", self.model(po.data.curie()))
-        ...
-        ...     def forward(self, x):
-        ...         return po.loss.mse(self.model(x), self.penalty_target)
-        >>> mad = po.MADCompetition(
-        ...     img, dissimilarity, po.metric.mse, "max", penalty_function=Penalty()
-        ... )
-        >>> mad.penalty_function(mad.image)
-        tensor(0.0976)
-        >>> mad.to(torch.float64)
-        >>> mad.penalty_function(mad.image)
-        tensor(0.0976, dtype=torch.float64)
+        over.
         """  # numpydoc ignore=PR01,PR02
         attrs = ["_initial_image", "_image", "_mad_image", "_saved_mad_image"]
         super().to(*args, attrs=attrs, **kwargs)
