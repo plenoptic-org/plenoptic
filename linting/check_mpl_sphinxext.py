@@ -50,9 +50,11 @@ for p in paths:
         # grab line after plot directive
         context = re.findall(r"^\.?\.? ?plot:?:?$\n(.*)$", doc, flags=re.MULTILINE)
         if context[0] != "  :context: reset":
-            contexts_reset.append((p, name))
-        if any([match != "  :context: close-figs" for match in context[1:]]):
-            contexts_close_figs.append((p, name))
+            contexts_reset.append((p, name, context[0]))
+        if failed := [
+            match for match in context[1:] if match != "  :context: close-figs"
+        ]:
+            contexts_close_figs.append((p, name, failed))
         # grab all such that the line after the context line is blank
         blank = re.findall(r"^\.?\.? ?plot:?:?$\n.*\n\n", doc, flags=re.MULTILINE)
         if len(plot) != len(blank):
@@ -69,8 +71,8 @@ for p in paths:
         n_indent = re.findall(
             r"^\.?\.? ?plot:?:?$\n.*\n\n?( *)>>>", doc, flags=re.MULTILINE
         )
-        if any([match != "  " for match in n_indent]):
-            indent_levels.append((p, name))
+        if failed := [match for match in n_indent if match != "  "]:
+            indent_levels.append((p, name, failed))
         # grab lines where we save something that looks like a video
         save_video = re.findall(
             r"^\.?\.? ?plot:?:?$\n.*\n\n?(  .*\n)*  >>>.*save\(\"(.*)\"\)",
@@ -116,37 +118,41 @@ if (
     if contexts_reset:
         print(
             "\nThe following docstrings' first plot directive doesn't have properly-"
-            "indented (note spaces!) `  :context: reset`:"
+            "indented (note TWO spaces!) `  :context: reset`:"
         )
-        for p, name in contexts_reset:
-            print(f"{p}:{name}")
+        for p, name, error in contexts_reset:
+            print(f"{p}:{name} (errors: `{error}`)")
     if contexts_close_figs:
         print(
             "\nThe following docstrings' second through final plot directives don't "
-            "have properly-indented (note spaces!) `  :context: close-figs`:"
+            "have properly-indented (note TWO spaces!) `  :context: close-figs`:"
         )
-        for p, name in contexts_close_figs:
-            print(f"{p}:{name}")
+        for p, name, error in contexts_close_figs:
+            error = ", ".join([f"`{e}`" for e in error])
+            print(f"{p}:{name} (errors: {error})")
+    if indent_levels:
+        print(
+            "\nThe following docstrings appear to have plot directives that are "
+            "mis-indented. Exactly TWO spaces are required!"
+        )
+        for p, name, error in indent_levels:
+            error = ", ".join([f"{len(e)} spaces" for e in error])
+            print(f"{p}:{name} (errors: {error})")
     if open_blanks:
         print(
             "\nThe following docstrings appear to have plot directives without a blank"
-            " newline after context line:"
+            " newline after context line. Note that an empty line must have *no* white"
+            "space characters (spaces, tabs, etc) in it! ruff will fix this for you."
         )
         for p, name in open_blanks:
             print(f"{p}:{name}")
     if close_blanks:
         print(
             "\nThe following docstrings appear to have plot directives without a blank"
-            " newline after code block:"
+            " newline after code block. Note that an empty line must have *no* white"
+            "space characters (spaces, tabs, etc) in it! ruff will fix this for you."
         )
         for p, name in close_blanks:
-            print(f"{p}:{name}")
-    if indent_levels:
-        print(
-            "\nThe following docstrings appear to have plot directives that are "
-            "mis-indented:"
-        )
-        for p, name in indent_levels:
             print(f"{p}:{name}")
     if save_videos:
         print(
