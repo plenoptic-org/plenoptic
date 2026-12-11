@@ -116,7 +116,10 @@ class TestMetamers:
                 penalty_lambda = 0.5
                 expectation = pytest.raises(
                     ValueError,
-                    match=("Saved and initialized penalty_lambda are different"),
+                    match=(
+                        "Saved and initialized attribute penalty_lambda have different "
+                        "values"
+                    ),
                 )
             elif fail == "dtype":
                 einstein_img = einstein_img.to(torch.float64)
@@ -1405,8 +1408,10 @@ class TestMetamers:
             assert loss == met._closure()
 
     def test_penalties_old_compatability(self, einstein_img_double):
-        # test behavior when loading metamer saved before _penalties added: should be
-        # able to load (with warning) and call get_progress
+        # test behavior when loading metamer saved before _penalties added:
+        # should be able to load (with warning) and call get_progress. this
+        # similarly tests that we can load in objects saved before we added the
+        # Penalties object
         model = po.models.Gaussian(30).eval()
         po.remove_grad(model)
         model = model.to(DEVICE).to(einstein_img_double.dtype)
@@ -1419,7 +1424,7 @@ class TestMetamers:
             pytest.warns(UserWarning, match=txt2),
         ):
             met.load(old_met, map_location=DEVICE)
-        assert met.penalties.shape == met.losses.shape
+        assert len(met.penalties) == len(met.losses)
         # because this one is computed on the fly, for current penalty
         prog = met.get_progress(-1)
         assert not torch.isnan(prog["penalties"])
@@ -1470,9 +1475,9 @@ class TestMetamers:
         else:
             assert met.loss_function == po.loss.mse
         if attr == "penalty":
-            assert met.penalty_function != po.regularize.penalize_range
+            assert met.penalty_function[0] != po.regularize.penalize_range
         else:
-            assert met.penalty_function == po.regularize.penalize_range
+            assert met.penalty_function[0] == po.regularize.penalize_range
         if attr == "model":
             assert met.model.__class__ != po.models.Gaussian
         else:
@@ -1583,7 +1588,7 @@ class TestMetamers:
             assert len(record) == 8
             errors = [
                 ("attribute image", tensor_problem),
-                ("penalty_lambda", False),
+                ("attribute penalty_lambda", "values"),
                 ("loss_function output", "values"),
                 ("penalty_function output", "values"),
                 ("model output", "shape"),
@@ -1592,20 +1597,15 @@ class TestMetamers:
                 ("model", "names"),
             ]
             for rec, (attr, err) in zip(record, errors):
-                if not err:
-                    assert rec.message.args[0].startswith(
-                        f"Saved and initialized {attr} are different"
-                    )
-                else:
-                    assert rec.message.args[0].startswith(
-                        f"Saved and initialized {attr} have different {err}"
-                    )
+                assert rec.message.args[0].startswith(
+                    f"Saved and initialized {attr} have different {err}"
+                )
         # image and penalty_lambda, the non-callables, are set to the saved values
         assert torch.equal(met.image, einstein_img)
         assert met.penalty_lambda == 0.1
         # all the callables are set to the initialized values
         assert met.loss_function == po.loss.l2_norm
-        assert met.penalty_function == penalty
+        assert met.penalty_function[0] == penalty
         assert met.model.__class__ == po.models.OnOff
 
     @pytest.mark.parametrize(
@@ -1705,7 +1705,7 @@ class TestMetamers:
         )
         met.setup(optimizer=optim)
         met.synthesize(10, store_progress=True)
-        met_loss = met.losses - met.penalty_lambda * met.penalties
+        met_loss = met.losses - (met.penalty_lambda.to("cpu") * met.penalties).sum(1)
         saved_rep = torch.func.vmap(model.forward)(met.saved_metamer.to(DEVICE))
         model_loss = torch.func.vmap(met.loss_function, (0, None))(
             saved_rep, met.target_representation
@@ -1730,10 +1730,7 @@ class TestMetamers:
             kwargs["penalty_function"] = functools.partial(
                 po.regularize.penalize_range, allowed_range=(0.5, 1)
             )
-            penalty_str = (
-                r"functools.partial\(<function penalize_range at [0-9a-z]+?"
-                r">, allowed_range=\(0.5, 1\)\)"
-            )
+            penalty_str = "partial"
         elif func_type == "local_def":
 
             def loss(*args):
@@ -1754,12 +1751,14 @@ class TestMetamers:
                 loss_str = r"PortillaSimoncelliLoss\(\)"
         elif isinstance(model, po.models.Gaussian):
             model_str = r"Gaussian\(\)"
+        device_str = ", device='cuda:0'" if DEVICE.type == "cuda" else ""
+        lambda_str = rf"tensor\(0.1000{device_str}\)"
         met = po.Metamer(einstein_img, model, **kwargs)
         expected_str = (
             r"Metamer\(\n  image = torch.Size\(\[1, 1, 256, 256\]\) "
             rf"\(torch.float32\),\n  model = {model_str},\n  "
             rf"loss_function = {loss_str},\n  penalty_function = "
-            rf"{penalty_str},\n  penalty_lambda = 0.1,\n\)"
+            rf"{penalty_str},\n  penalty_lambda = {lambda_str},\n\)"
         )
         assert repr(met) == str(met)
         assert re.match(expected_str, repr(met))
@@ -1782,11 +1781,13 @@ class TestMetamers:
         model_str = (
             r"PortillaSimoncelli\(\n    \(_pyr\): SteerablePyramidFreq\(\)\n  \)"
         )
+        device_str = ", device='cuda:0'" if DEVICE.type == "cuda" else ""
+        lambda_str = rf"tensor\(0.1000{device_str}\)"
         expected_str = (
             r"MetamerCTF\(\n  image = torch.Size\(\[1, 1, 256, 256\]\) "
             rf"\(torch.float32\),\n  model = {model_str},\n  "
             r"loss_function = mse,\n  penalty_function = "
-            r"penalize_range,\n  penalty_lambda = 0.1,\n  "
+            rf"penalize_range,\n  penalty_lambda = {lambda_str},\n  "
             rf"coarse_to_fine = '{ctf}',\n\)"
         )
         assert repr(met) == str(met)
@@ -1795,3 +1796,149 @@ class TestMetamers:
         met.synthesize(2)
         assert repr(met) == str(met)
         assert re.match(expected_str, repr(met))
+
+    @pytest.mark.parametrize(
+        "model",
+        ["PortillaSimoncelli"],
+        indirect=True,
+    )
+    @pytest.mark.parametrize("ctf", [False, True])
+    @pytest.mark.filterwarnings(
+        "ignore:Validating whether model can work with coarse-to-fine:UserWarning",
+    )
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only do this on cuda")
+    @pytest.mark.parametrize("penalty_lambda", [0.1, torch.as_tensor(0.1)])
+    def test_lambda_init_device(self, einstein_img, model, ctf, penalty_lambda):
+        if ctf:
+            met = po.MetamerCTF(einstein_img, model, penalty_lambda=penalty_lambda)
+        else:
+            met = po.Metamer(einstein_img, model, penalty_lambda=penalty_lambda)
+        assert met.image.device == met.penalty_lambda.device
+
+    @pytest.mark.parametrize(
+        "model",
+        ["PortillaSimoncelli"],
+        indirect=True,
+    )
+    @pytest.mark.parametrize("ctf", [False, True])
+    @pytest.mark.filterwarnings(
+        "ignore:Validating whether model can work with coarse-to-fine:UserWarning",
+    )
+    def test_double_penalty(self, einstein_img, model, ctf):
+        # test that passing the same penalty function twice is the same as
+        # doubling the lambda
+        if ctf:
+            single_met = po.MetamerCTF(einstein_img, model, penalty_lambda=0.2)
+        else:
+            single_met = po.Metamer(einstein_img, model, penalty_lambda=0.2)
+        po.set_seed(0)
+        single_met.synthesize(5)
+        pen = [po.regularize.penalize_range, po.regularize.penalize_range]
+        if ctf:
+            double_met = po.MetamerCTF(
+                einstein_img, model, penalty_function=pen, penalty_lambda=0.1
+            )
+        else:
+            double_met = po.Metamer(
+                einstein_img, model, penalty_function=pen, penalty_lambda=0.1
+            )
+        po.set_seed(0)
+        double_met.synthesize(5)
+        assert torch.all(double_met.metamer == single_met.metamer)
+        assert torch.all(
+            double_met.penalties.mean(1, keepdim=True) == single_met.penalties
+        )
+        assert torch.all(double_met.losses == single_met.losses)
+
+    @pytest.mark.parametrize(
+        "model",
+        ["PortillaSimoncelli"],
+        indirect=True,
+    )
+    @pytest.mark.parametrize("ctf", [False, True])
+    @pytest.mark.filterwarnings(
+        "ignore:Validating whether model can work with coarse-to-fine:UserWarning",
+    )
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    def test_met_load_multiple_penalties(
+        self,
+        einstein_img,
+        model,
+        ctf,
+        input_type,
+        penalty_module_one,
+        penalty_module_two,
+        tmp_path,
+    ):
+        if input_type == "funcs":
+            p1 = po.regularize.penalize_range
+            p2 = lambda x: po.regularize.penalize_range(x, (0.2, 0.8))  # noqa: E731
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+        elif input_type == "mixed":
+            p1 = po.regularize.penalize_range
+            p2 = penalty_module_two
+
+        if ctf:
+            met = po.MetamerCTF(einstein_img, model, penalty_function=[p1, p2])
+        else:
+            met = po.Metamer(einstein_img, model, penalty_function=[p1, p2])
+        met.synthesize(5)
+        met.save(tmp_path / "met_load_multiple_penalties.pt")
+        if ctf:
+            met_copy = po.MetamerCTF(einstein_img, model, penalty_function=[p1, p2])
+        else:
+            met_copy = po.Metamer(einstein_img, model, penalty_function=[p1, p2])
+        met_copy.load(tmp_path / "met_load_multiple_penalties.pt")
+        for i in range(5):
+            img = torch.rand_like(met.image)
+            assert torch.all(
+                met.penalty_function(img) == met_copy.penalty_function(img)
+            )
+
+    @pytest.mark.parametrize(
+        "model",
+        ["PortillaSimoncelli"],
+        indirect=True,
+    )
+    @pytest.mark.parametrize("ctf", [False, True])
+    @pytest.mark.filterwarnings(
+        "ignore:Validating whether model can work with coarse-to-fine:UserWarning",
+    )
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    def test_met_load_multiple_penalties_fail(
+        self,
+        einstein_img,
+        model,
+        ctf,
+        input_type,
+        penalty_module_one,
+        penalty_module_two,
+        tmp_path,
+    ):
+        if input_type == "funcs":
+            p1 = po.regularize.penalize_range
+            p2 = lambda x: po.regularize.penalize_range(x, (0.2, 0.8))  # noqa: E731
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+        elif input_type == "mixed":
+            p1 = po.regularize.penalize_range
+            p2 = penalty_module_two
+
+        if ctf:
+            met = po.MetamerCTF(einstein_img, model, penalty_function=[p1, p2])
+        else:
+            met = po.Metamer(einstein_img, model, penalty_function=[p1, p2])
+        met.synthesize(5)
+        met.save(tmp_path / "met_load_multiple_penalties.pt")
+        if ctf:
+            met_copy = po.MetamerCTF(einstein_img, model, penalty_function=[p1, p1])
+        else:
+            met_copy = po.Metamer(einstein_img, model, penalty_function=[p1, p1])
+        match_str = (
+            "Saved and initialized penalty_function output have different values"
+        )
+        with pytest.raises(ValueError, match=match_str):
+            met_copy.load(tmp_path / "met_load_multiple_penalties.pt")

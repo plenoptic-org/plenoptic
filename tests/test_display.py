@@ -1413,6 +1413,38 @@ class TestMADDisplay:
         for ax in fig.axes[2:]:
             assert ax.get_yscale() == "log"
 
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    @pytest.mark.parametrize("names", [True, False])
+    def test_loss_multiple_penalties(
+        self, einstein_img, input_type, names, penalty_module_one, penalty_module_two
+    ):
+        if input_type == "funcs":
+            p1 = po.regularize.penalize_range
+            p2 = lambda x: po.regularize.penalize_range(x, (0.2, 0.8))  # noqa: E731
+            plot_names = ["penalize_range", "<lambda>"]
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+            plot_names = ["PenaltyModule", "PenaltyModule"]
+        elif input_type == "mixed":
+            p1 = po.regularize.penalize_range
+            p2 = penalty_module_two
+            plot_names = ["penalize_range", "PenaltyModule"]
+
+        pen = [p1, p2]
+        if names:
+            names = ["First one", "And the other"]
+            pen = po.regularize.Penalties(pen, names=names)
+            plot_names = names
+
+        mad = po.MADCompetition(
+            einstein_img, po.loss.mse, po.loss.l2_norm, "max", 1, penalty_function=pen
+        )
+        mad.synthesize(5)
+        ax = po.plot.synthesis_loss(mad, plot_penalties=True)["penalties"]
+        assert len(ax.lines) == 2
+        assert [line.get_label() for line in ax.lines] == plot_names
+
 
 class TestMetamerDisplay:
     @pytest.fixture(scope="class", params=["rgb", "grayscale"])
@@ -1946,6 +1978,55 @@ class TestMetamerDisplay:
         fig = po.plot.synthesis_status(synthesized_met, **kwargs)
         assert fig.axes[0].get_title().startswith("IMPORTANT TITLE")
         assert fig.axes[1].get_yscale() == "linear"
+
+    @pytest.mark.parametrize("input_type", ["funcs", "modules", "mixed"])
+    @pytest.mark.parametrize("names", [True, False])
+    @pytest.mark.parametrize(
+        "model",
+        ["PortillaSimoncelli"],
+        indirect=True,
+    )
+    @pytest.mark.parametrize("ctf", [False, True])
+    @pytest.mark.filterwarnings(
+        "ignore:Validating whether model can work with coarse-to-fine:UserWarning",
+    )
+    def test_loss_multiple_penalties(
+        self,
+        einstein_img,
+        model,
+        ctf,
+        input_type,
+        names,
+        penalty_module_one,
+        penalty_module_two,
+    ):
+        if input_type == "funcs":
+            p1 = po.regularize.penalize_range
+            p2 = lambda x: po.regularize.penalize_range(x, (0.2, 0.8))  # noqa: E731
+            plot_names = ["penalize_range", "<lambda>"]
+        elif input_type == "modules":
+            p1 = penalty_module_one
+            p2 = penalty_module_two
+            plot_names = ["PenaltyModule", "PenaltyModule"]
+        elif input_type == "mixed":
+            p1 = po.regularize.penalize_range
+            p2 = penalty_module_two
+            plot_names = ["penalize_range", "PenaltyModule"]
+
+        pen = [p1, p2]
+        if names:
+            names = ["First one", "And the other"]
+            pen = po.regularize.Penalties(pen, names=names)
+            plot_names = names
+
+        if ctf:
+            met = po.MetamerCTF(einstein_img, model, penalty_function=pen)
+        else:
+            met = po.Metamer(einstein_img, model, penalty_function=pen)
+        met.synthesize(5)
+        ax = po.plot.synthesis_loss(met, plot_penalties=True)["loss"]
+        assert len(ax.lines) == 3
+        assert [line.get_label() for line in ax.lines[1:]] == plot_names
 
 
 class TestEigendistortionDisplay:

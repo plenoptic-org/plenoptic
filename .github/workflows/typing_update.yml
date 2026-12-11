@@ -1,0 +1,25 @@
+name: check_typing_support
+on:
+  workflow_dispatch:
+  schedule:
+  - cron: 0 0 * * 0     # weekly
+
+permissions: {}
+
+jobs:
+  check_pytorch_python_version:
+    runs-on: ubuntu-latest
+    name: Check pytorch supported python versions
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 #v6.2.0
+    - run: |
+        plenoptic_version=$(python .github/workflows/check_supported_versions.py pyproject.toml)
+        if [[ $plenoptic_version =~ "3.10" || $plenoptic_version =~ "3.11" ]]; then
+            echo "We're still supporting python 3.10 and/or 3.11";
+        else
+            echo "We're no longer supporting anything below 3.12. See penalty_chain PR: update TypeAlias to use new type statement, add types for loss functions and pointwise nonlinearities, and get working with autodoc-typehints: https://sphinx-autodoc-typehints.readthedocs.io/en/latest/typing.html#the-type-statement";
+            exit 1;
+        fi

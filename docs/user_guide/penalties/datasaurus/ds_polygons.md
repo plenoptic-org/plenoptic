@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_polygons.ipynb`**!
 # polygons
 
 In this notebook, we will create a datasaurus metamer not present in the original set, encouraging the dots to group themselves into little regular polygons.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -220,7 +219,7 @@ def single_scatter(xy, ax, title=None, xlim=(0, 100), ylim=(0, 100), **scatter_k
 
 The penalty in this example was developed while working on the [](ds_hwidelines.md) and [](ds_vwidelines.md) examples (you can see it also being used there). The goal for this penalty was to encourage the points to distribute themselves a little more evenly across the plot, instead of clumping up on top of each other. To that end, the penalty breaks the points into small groups and computes the pairwise Euclidean distance between all points in each group, and then computes the MSE between these distances and some specified target. Importantly, this penalty does not place any restriction on the distances between groups (see [](ds_oval.md) for what adding that restriction looks like). Additionally, because the total number of points may not be divisible by the group size, some small number of points are completely unconstrained and can fly to any part of the plot.
 
-To use this penalty with synthesis, we define the size of these groups and the target distance (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the size of these groups and the target distance (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def polygon_penalty(data, target_dist, nbr):
@@ -240,6 +239,10 @@ def polygon_penalty(data, target_dist, nbr):
     return (dist - target_dist).pow(2).mean()
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing these to other values!
 target_distance = 5
 neighborhood_size = 6
@@ -250,13 +253,13 @@ model = DatasaurusModel(data.shape[1], data.dtype)
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    polygon = polygon_penalty(x, target_distance, neighborhood_size)
-    return range_penalty + polygon
+    return polygon_penalty(x, target_distance, neighborhood_size)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.001)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.001
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

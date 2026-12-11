@@ -14,6 +14,7 @@ import torch
 from torch import Tensor
 
 from .loss import set_seed
+from .regularize import Penalties, PenaltyType
 
 __all__ = [
     "validate_input",
@@ -446,7 +447,8 @@ def validate_metric(
 
 
 def validate_penalty(
-    penalty_function: torch.nn.Module | Callable[[Tensor], Tensor],
+    penalty_function: PenaltyType | list[PenaltyType] | Penalties,
+    penalty_lambda: None | Tensor = None,
     image_shape: tuple[int, int, int, int] | None = None,
     image_dtype: torch.dtype = torch.float32,
     device: str | torch.device = "cpu",
@@ -461,7 +463,9 @@ def validate_penalty(
       of shape ``image_shape`` as input (``TypeError``).
 
     - Whether ``penalty_function`` returns a scalar when called with a tensor
-      of shape ``image_shape`` as input (``ValueError``).
+      of shape ``image_shape`` as input (``ValueError``). If ``penalty_function``
+      is a list or of type ``Penalties``, should return a scalar per function, i.e.,
+      ``output.numel() == len(penalty_function)``.
 
     - If ``penalty_function`` adds a gradient to an input tensor, which implies
       that learnable parameters are being used (``ValueError``).
@@ -485,6 +489,9 @@ def validate_penalty(
     ----------
     penalty_function
         The penalty function to validate.
+    penalty_lambda
+        Lambda that will be used with this penalty function. If ``None``, we use
+        a single scalar.
     image_shape
         Some models (e.g., the steerable pyramid) can only accept inputs of a
         certain shape. If that's the case for ``model``, use this to
@@ -527,6 +534,11 @@ def validate_penalty(
     """
     if image_shape is None:
         image_shape = (1, 1, 16, 16)
+    if penalty_lambda is None:
+        penalty_lambda = torch.as_tensor(1)
+    else:
+        penalty_lambda = torch.as_tensor(penalty_lambda)
+    penalty_lambda = penalty_lambda.to(device)
     # avoiding calling torch.rand, because that offsets the seed, breaking
     # reproducibility
     test_img = torch.ones(
@@ -534,30 +546,48 @@ def validate_penalty(
     )
     # give it some variation in values
     test_img[..., ::2] = 0
+    if not isinstance(penalty_function, Penalties):
+        penalty_function = Penalties(penalty_function)
     try:
         penalty = penalty_function(test_img)
-    except TypeError:
-        raise TypeError(
-            "penalty_function should be callable and accept a tensor as input"
+    except TypeError as e:
+        if "Each component of Penalties must return a Tensor" in e.args[0]:
+            raise ValueError(
+                "penalty_function does not return a torch.Tensor object -- are you sure"
+                " all computations are performed using torch?"
+            )
+        else:
+            raise TypeError(
+                "penalty_function should be callable and accept a tensor as input"
+            )
+    except ValueError:
+        raise ValueError("Each penalty_function must return a single scalar value!")
+    if penalty.requires_grad:
+        raise ValueError(
+            "penalty_function adds gradient to input, it is using learnable"
+            " parameters. This might happen if a Module is used inside"
+            " penalty_function. Try calling plenoptic.remove_grad()"
+            " on it."
+        )
+    if penalty.numel() != len(penalty_function):
+        raise ValueError(
+            "Each penalty_function must return a single scalar value but"
+            f" output had {penalty.numel()} elements and consists of "
+            f"{len(penalty_function)=} functions!"
+        )
+    if penalty.numel() == 1 and penalty_lambda.numel() > 1:
+        raise ValueError(
+            f"Got 1 penalty_function and {penalty_lambda.numel()} "
+            "penalty_lambdas! Must have either one lambda per function or "
+            "one lambda (for all functions)."
         )
     try:
-        if penalty.requires_grad:
-            raise ValueError(
-                "penalty_function adds gradient to input, it is using learnable"
-                " parameters. This might happen if a Module is used inside"
-                " penalty_function. Try calling plenoptic.remove_grad()"
-                " on it."
-            )
-    # in particular, numpy arrays lack requires_grad attribute
-    except AttributeError:
+        penalty_lambda * penalty
+    except RuntimeError:
         raise ValueError(
-            "penalty_function does not return a torch.Tensor object -- are you sure"
-            " all computations are performed using torch?"
-        )
-    if penalty.numel() != 1:
-        raise ValueError(
-            "penalty_function should return a scalar value but"
-            + f" output had shape {penalty.shape}"
+            "Must have either one penalty_lambda per function or one "
+            f"lambda (for all functions), but got {len(penalty_function)} "
+            f"functions and {penalty_lambda.numel()} lambdas!"
         )
     test_img.requires_grad_()
     try:

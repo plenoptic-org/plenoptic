@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_vlines.ipynb`**!
 # vlines
 
 In this notebook, we will create a datasaurus metamer shaped like multiple vertical lines.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -242,7 +241,7 @@ Our intended shape here, as can be seen above, is four vertical lines, roughly e
 - `lines_penalty` returns the mean-squared error for a set of points, given a user-specified set of slopes and intercepts. This function arbitrarily splits the data into one group per intercept.
 - `vlines_penalty` ensures that the input arguments are the proper type and shape, then calls `lines_penalty`.
 
-To use this penalty with synthesis, we define the x-values of the vertical lines (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the x-values of the vertical lines (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 :::{admonition} Other slopes/intercepts
 :class: seealso
@@ -285,18 +284,22 @@ def vlines_penalty(data, x_vals):
     return lines_penalty(data[[1, 0]], intercepts, 0)
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing this to other values!
 x_vals = [30, 50, 70, 90]
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    vlines = vlines_penalty(x, x_vals)
-    return range_penalty + vlines
+    return vlines_penalty(x, x_vals)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.0005)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.0005
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

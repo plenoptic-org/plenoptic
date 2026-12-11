@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_oval.ipynb`**!
 # oval
 
 In this notebook, we will create a datasaurus metamer not present in the original set, an oval.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -220,7 +219,7 @@ def single_scatter(xy, ax, title=None, xlim=(0, 100), ylim=(0, 100), **scatter_k
 
 The penalties this example was developed while working on the [](ds_hwidelines.md) and [](ds_vwidelines.md) examples (you can see them also being used there). After developing `polygon_penalty` (as described in [](ds_polygons.md)), while the resulting groups were all approximately the same size and shape, they were not evenly distributed across the space. To encourage this behavior, an additional penalty was written, `centroid_penalty`, which breaks points into small groups and computes the pairwise Euclidean distance between the centroids of all groups, and then computes the MSE between these distances and some specifvied target. Like `polygon_penalty`, because the total number of points may not be divisible by the group size, some small number of points are completely unconstrained and can fly to any part of the plot.
 
-To use this penalty with synthesis, we define the size of these groups and the target distances for both penalties (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the size of these groups and the target distances for both penalties (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def polygon_penalty(data, target_dist, nbr):
@@ -245,6 +244,10 @@ def centroid_penalty(data, target_dist, nbr):
     return (dist - target_dist).pow(2).mean()
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Try changing these to other values!
 polygon_distance = 5
 centroid_distance = 25
@@ -255,15 +258,21 @@ data = torch.load(po.data.fetch_data("datasaurus.tar.gz") / "datasaurus.pt")
 model = DatasaurusModel(data.shape[1], data.dtype)
 
 
-def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    polygon = polygon_penalty(x, polygon_distance, neighborhood_size)
-    centroid = centroid_penalty(x, centroid_distance, neighborhood_size)
-    return range_penalty + centroid + polygon
+def polygon(x):
+    return polygon_penalty(x, polygon_distance, neighborhood_size)
+
+
+def centroid(x):
+    return centroid_penalty(x, centroid_distance, neighborhood_size)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.0005)
+met = po.Metamer(
+    data[0],
+    model,
+    penalty_function=[datasaurus_range, polygon, centroid],
+    penalty_lambda=0.0005,
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

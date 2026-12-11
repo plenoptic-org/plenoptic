@@ -395,8 +395,8 @@ def _warn_raise(message: str, should_raise: bool = True):
 
 
 def _check_tensor_equality(
-    x: Tensor,
-    y: Tensor,
+    x: Tensor | int | float,
+    y: Tensor | int | float,
     xname: str = "x",
     yname: str = "y",
     rtol: float = 1e-5,
@@ -415,7 +415,8 @@ def _check_tensor_equality(
     Parameters
     ----------
     x, y
-        The tensors to compare.
+        The tensors to compare. One of these can be a single int or float, in which case
+        we convert to single-element tensors before comparing.
     xname, yname
         Names of the tensors, used in error messages.
     rtol, atol
@@ -438,6 +439,10 @@ def _check_tensor_equality(
     ------
     ValueError
         If any of the device, dtype, size, or values differ.
+    TypeError
+        If either x or y is not a Tensor, int, or float.
+    TypeError
+        If neither x nor y are Tensors.
     """
     error_str_1 = (
         f"{error_prepend_str}"
@@ -453,6 +458,16 @@ def _check_tensor_equality(
         f"{{difference}}"
         f"{error_append_str_2}"
     )
+    if not isinstance(y, Tensor):
+        if not isinstance(y, float) and not isinstance(y, int):
+            raise TypeError("y is not a Tensor, float, or int!")
+        if not isinstance(x, Tensor):
+            raise TypeError("At least one of x, y must be a Tensor!")
+        y = torch.as_tensor(y).to(x.device).to(x.dtype)
+    elif not isinstance(x, Tensor):
+        if not isinstance(x, float) and not isinstance(x, int):
+            raise TypeError("x is not a Tensor, float, or int!")
+        x = torch.as_tensor(x).to(y.device).to(y.dtype)
     if x.device != y.device:
         error_str = error_str_2.format(
             error_type="device", xvalue=x.device, yvalue=y.device, difference=""

@@ -40,3 +40,12 @@ The following functions operate as penalties.
    :toctree: generated
 
    ~penalize_range
+
+The :class:`~plenoptic.regularize.Penalties` class is used by our synthesis objects to wrap penalty functions, allowing us to easily apply an arbitrary number of penalty functions. Using the object directly allows users to set custom names for each penalty function, which will be used by :func:`~plenoptic.plot.synthesis_loss` and related functions.
+
+.. autosummary::
+   :signatures: none
+   :toctree: generated
+   :template: torch_module.rst.jinja
+
+   ~Penalties

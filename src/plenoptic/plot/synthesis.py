@@ -185,7 +185,7 @@ def synthesis_loss(
       [<matplotlib.lines.Line2D ...>]
       >>> # Some tweaks to the marker and size to aid visibility.
       >>> axes["loss"].plot(
-      ...     met.losses - met.penalty_lambda * met.penalties,
+      ...     met.losses - met.penalty_lambda.to("cpu") * met.penalties,
       ...     "k.",
       ...     ms=2,
       ...     label="reconstructed metamer loss",
@@ -276,20 +276,25 @@ def synthesis_loss(
     if isinstance(synthesis_object, Metamer):
         if hasattr(ax, "__iter__"):
             raise ValueError("if synthesis_object is a Metamer, ax cannot be a list!")
-        met_loss = (
-            synthesis_object.losses
-            - synthesis_object.penalty_lambda * synthesis_object.penalties
-        )
+        lmbda = synthesis_object.penalty_lambda.to("cpu")
+        penalty = (lmbda * synthesis_object.penalties).sum(1)
+        met_loss = tensors.to_numpy(synthesis_object.losses - penalty)
         ax.plot(met_loss, label="metamer loss", **kwargs)
+        this_penalty = (lmbda * progress["penalties"]).sum()
         ax.scatter(
             progress["iteration"],
-            progress["losses"]
-            - synthesis_object.penalty_lambda * progress["penalties"],
+            tensors.to_numpy(progress["losses"] - this_penalty),
             c="r",
         )
         ax.set(ylabel="Loss", **ax_set_kwargs)
         if plot_penalties:
-            ax.plot(synthesis_object.penalties, label="penalty", **kwargs)
+            ax.plot(
+                tensors.to_numpy(synthesis_object.penalties),
+                label=synthesis_object.penalty_function.names,
+                **kwargs,
+            )
+            y = progress["penalties"]
+            ax.scatter(y.numel() * [progress["iteration"]], tensors.to_numpy(y), c="r")
             ax.legend()
         axes_dict = {"loss": ax}
     elif isinstance(synthesis_object, MADCompetition):
@@ -314,12 +319,17 @@ def synthesis_loss(
         names = ["reference_metric_loss", "optimized_metric_loss"]
         axes_dict = {}
         if plot_penalties:
-            losses.append(synthesis_object.penalties)
+            losses.append(tensors.to_numpy(synthesis_object.penalties))
             names.append("penalties")
         for ax_, loss, name in zip(ax, losses, names):
+            if name == "penalties":
+                kwargs["label"] = synthesis_object.penalty_function.names
             ax_.plot(loss, **kwargs)
-            ax_.scatter(progress["iteration"], progress[name], c="r")
+            y = progress[name]
+            ax_.scatter([progress["iteration"]] * y.numel(), tensors.to_numpy(y), c="r")
             ax_.set(ylabel=name.capitalize().replace("_", " "), **ax_set_kwargs)
+            if name == "penalties":
+                ax_.legend()
             axes_dict[name] = ax_
     return axes_dict
 
@@ -2070,10 +2080,9 @@ def synthesis_animate(
         saved_synth = synthesis_object.saved_metamer
         # this plot shows the metamer loss, which requires subtracting the penalty off
         # of the objective function
-        met_loss = (
-            synthesis_object.losses
-            - synthesis_object.penalty_lambda * synthesis_object.penalties
-        )
+        lmbda = synthesis_object.penalty_lambda.to("cpu")
+        penalty = (lmbda * synthesis_object.penalties).sum(1)
+        met_loss = synthesis_object.losses - penalty
         losses = [met_loss]
         video_name = "saved metamer"
     elif isinstance(synthesis_object, MADCompetition):

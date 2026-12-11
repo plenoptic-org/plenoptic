@@ -213,8 +213,7 @@ model = DatasaurusModel(data.shape[1], data.dtype)
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    return range_penalty
+    return po.regularize.penalize_range(x, (0, 100))
 
 
 logo = torch.load(po.data.fetch_data("datasaurus.tar.gz") / "plenoptic_logo.pt")

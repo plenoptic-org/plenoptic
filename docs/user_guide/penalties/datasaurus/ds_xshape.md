@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_xshape.ipynb`**!
 # xshape
 
 In this notebook, we will create a datasaurus metamer shaped like an X.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -244,7 +243,7 @@ Our intended shape here, as can be seen above, is two lines crossing in the cent
 
 Note that we arbitrarily split the points in two, assigning the first half to one line and the second half to the other, regardless of where they started.
 
-To use this penalty with synthesis, we define the slopes and intercepts and combine the resulting value with a range penalty which requires all points to lie between 0 and 100. In order for the penalty to find an X shape, there must be two lines: one with a positive slope and a negative intercept, the other with a negative slope and a large positive intercept.
+To use this penalty with synthesis, we define the slopes and intercepts and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100. In order for the penalty to find an X shape, there must be two lines: one with a positive slope and a negative intercept, the other with a negative slope and a large positive intercept.
 
 :::{admonition} Other slopes/intercepts
 :class: seealso
@@ -288,6 +287,10 @@ def slant_penalty(data, slope, intercepts):
     return lines_penalty(data, intercepts, slope)
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Both these variables should have the same number of values. Try changing them to other
 # values!
 slopes = [1.5, -1.5]
@@ -295,13 +298,13 @@ intercepts = [-30, 130]
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    xshape = slant_penalty(x, slopes, intercepts)
-    return range_penalty + xshape
+    return slant_penalty(x, slopes, intercepts)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.0005)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.0005
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```

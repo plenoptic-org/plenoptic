@@ -4,7 +4,7 @@ jupytext:
     extension: .md
     format_name: myst
     format_version: 0.13
-    jupytext_version: 1.17.3
+    jupytext_version: 1.19.3
 kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
@@ -23,7 +23,6 @@ Run it in your browser: **{binder}`ds_dots.ipynb`**!
 # dots
 
 In this notebook, we will create a datasaurus metamer with all the points concentrated in 9 small dots.
-
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -241,7 +240,7 @@ for i, title in enumerate(["dino (target)", "dots"]):
 
 Our intended shape here, as can be seen above, is nine small circular clusters evenly distributed across the space. To encourage metamer synthesis to find such a dataset, we create a function, `dots_penalty` which accepts a list of locations, arbitrarily splits the data into a group per location, and returns the squared distance between each point and its corresponding location, averaged across all points (the squared distance is easier to optimize for {class}`torch.optim.LBFGS` than the distance, which has a square root). As we are seeking to minimize this value, our penalty will try to push all points onto the specified locations.
 
-To use this penalty with synthesis, we define the centers and radius (try changing these to different values!) and combine the resulting value with a range penalty which requires all points to lie between 0 and 100.
+To use this penalty with synthesis, we define the centers and radius (try changing these to different values!) and pass the resulting function to {class}`~plenoptic.Metamer` along with a range penalty which requires all points to lie between 0 and 100.
 
 ```{code-cell} ipython3
 def dots_penalty(data, target_ctrs):
@@ -262,6 +261,10 @@ def dots_penalty(data, target_ctrs):
     return torch.stack(errors).mean()
 
 
+def datasaurus_range(x):
+    return po.regularize.penalize_range(x, (0, 100))
+
+
 # Change these values to whatever you want! Using itertools.product here allows to
 # easily get all possible pairs of the values here.
 dot_ctrs = itertools.product(
@@ -271,13 +274,13 @@ dot_ctrs = torch.as_tensor(list(dot_ctrs))
 
 
 def penalty(x):
-    range_penalty = po.regularize.penalize_range(x, (0, 100))
-    dots = dots_penalty(x, dot_ctrs)
-    return range_penalty + dots
+    return dots_penalty(x, dot_ctrs)
 
 
 # data[0] is the dinosaur
-met = po.Metamer(data[0], model, penalty_function=penalty, penalty_lambda=0.001)
+met = po.Metamer(
+    data[0], model, penalty_function=[datasaurus_range, penalty], penalty_lambda=0.001
+)
 met.setup(initial_image=100 * torch.rand_like(data[0]), optimizer=torch.optim.LBFGS)
 met.synthesize(50, store_progress=True)
 ```
