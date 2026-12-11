@@ -121,7 +121,7 @@ if (
             "indented (note TWO spaces!) `  :context: reset`:"
         )
         for p, name, error in contexts_reset:
-            print(f"{p}:{name} (errors: `{error}`)")
+            print(f"{p}:{name} (error: `{error}`)")
     if contexts_close_figs:
         print(
             "\nThe following docstrings' second through final plot directives don't "
