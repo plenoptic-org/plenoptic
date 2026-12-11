@@ -178,6 +178,7 @@ def load_images(
     by filename.
 
     .. plot::
+      :context: reset
 
       >>> import plenoptic as po
       >>> img_dir = po.data.fetch_data("test_images.tar.gz") / "256"
@@ -190,6 +191,7 @@ def load_images(
     images by the second letter of their filename:
 
     .. plot::
+      :context: close-figs
 
       >>> import plenoptic as po
       >>> img_dir = po.data.fetch_data("test_images.tar.gz") / "256"
@@ -311,13 +313,13 @@ def convert_float_to_int(
     .. plot::
       :context: reset
 
-       >>> import plenoptic as po
-       >>> img = po.data.einstein()
-       >>> img.min(), img.max()
-       (tensor(0.0039), tensor(1.))
-       >>> int_img = po.convert_float_to_int(po.to_numpy(img))
-       >>> int_img.min(), int_img.max()
-       (np.uint8(1), np.uint8(255))
+      >>> import plenoptic as po
+      >>> img = po.data.einstein()
+      >>> img.min(), img.max()
+      (tensor(0.0039), tensor(1.))
+      >>> int_img = po.convert_float_to_int(po.to_numpy(img))
+      >>> int_img.min(), int_img.max()
+      (np.uint8(1), np.uint8(255))
 
     Input ``image`` must be a numpy array, not a torch tensor:
 
@@ -331,14 +333,14 @@ def convert_float_to_int(
     .. plot::
       :context: close-figs
 
-       >>> import imageio.v3 as iio
-       >>> import pyrtools as pt
-       >>> int_img = int_img.squeeze()
-       >>> int_img.shape
-       (256, 256)
-       >>> iio.imwrite("test.png", int_img)
-       >>> pt.imshow(iio.imread("test.png"))
-       <PyrFigure size 256x320 with 1 Axes>
+      >>> import imageio.v3 as iio
+      >>> import pyrtools as pt
+      >>> int_img = int_img.squeeze()
+      >>> int_img.shape
+      (256, 256)
+      >>> iio.imwrite("test.png", int_img)
+      >>> pt.imshow(iio.imread("test.png"))
+      <PyrFigure size 256x320 with 1 Axes>
     """
     if image.max() > 1:
         raise ValueError(

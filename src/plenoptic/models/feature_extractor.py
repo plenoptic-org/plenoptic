@@ -89,36 +89,36 @@ class DeepNetFeatures(torch.nn.Module):
     :ref:`Using Deep Neural Networks with plenoptic <deep_nets>` in the documentation.
 
     .. plot::
-       :context: reset
+      :context: reset
 
-       >>> import plenoptic as po
-       >>> import torchvision
-       >>> weights = torchvision.models.ResNet50_Weights.IMAGENET1K_V1
-       >>> # Many deep nets, including ResNet50, have different behavior in training
-       >>> # and evaluation mode; we want evaluation behavior. See Notes for details.
-       >>> tv_model = torchvision.models.resnet50(weights=weights).eval()
-       >>> # This model's transform consists of resizing, cropping, and normalizing.
-       >>> # We recommend only including the normalizing in the transform.
-       >>> tv_transform = weights.transforms()
-       >>> tv_transform
-       ImageClassification(
-           crop_size=[224]
-           resize_size=[256]
-           mean=[0.485, 0.456, 0.406]
-           std=[0.229, 0.224, 0.225]
-           interpolation=InterpolationMode.BILINEAR
-       )
-       >>> norm = torchvision.transforms.Normalize(tv_transform.mean, tv_transform.std)
-       >>> model = po.models.DeepNetFeatures(tv_model, "layer2", norm)
-       >>> # this model requires an RGB input (with 3 elements in the channel
-       >>> # dimension), and expects it to have a certain height and width.
-       >>> img = po.process.center_crop(
-       ...     po.data.einstein(as_gray=False), tv_transform.crop_size[0]
-       ... )
-       >>> img.shape
-       torch.Size([1, 3, 224, 224])
-       >>> model(img).shape
-       torch.Size([1, 401408])
+      >>> import plenoptic as po
+      >>> import torchvision
+      >>> weights = torchvision.models.ResNet50_Weights.IMAGENET1K_V1
+      >>> # Many deep nets, including ResNet50, have different behavior in training
+      >>> # and evaluation mode; we want evaluation behavior. See Notes for details.
+      >>> tv_model = torchvision.models.resnet50(weights=weights).eval()
+      >>> # This model's transform consists of resizing, cropping, and normalizing.
+      >>> # We recommend only including the normalizing in the transform.
+      >>> tv_transform = weights.transforms()
+      >>> tv_transform
+      ImageClassification(
+          crop_size=[224]
+          resize_size=[256]
+          mean=[0.485, 0.456, 0.406]
+          std=[0.229, 0.224, 0.225]
+          interpolation=InterpolationMode.BILINEAR
+      )
+      >>> norm = torchvision.transforms.Normalize(tv_transform.mean, tv_transform.std)
+      >>> model = po.models.DeepNetFeatures(tv_model, "layer2", norm)
+      >>> # this model requires an RGB input (with 3 elements in the channel
+      >>> # dimension), and expects it to have a certain height and width.
+      >>> img = po.process.center_crop(
+      ...     po.data.einstein(as_gray=False), tv_transform.crop_size[0]
+      ... )
+      >>> img.shape
+      torch.Size([1, 3, 224, 224])
+      >>> model(img).shape
+      torch.Size([1, 401408])
 
     Before using the model with plenoptic's synthesis objects, we must remove the
     gradients with respect to the model parameters, since the model is now fixed. We
@@ -193,14 +193,14 @@ class DeepNetFeatures(torch.nn.Module):
     elements in the representations of all single-layer models.
 
     .. plot::
-       :context: close-figs
+      :context: close-figs
 
-       >>> model = po.models.DeepNetFeatures(tv_model, ["layer4"], norm)
-       >>> model(img).shape
-       torch.Size([1, 100352])
-       >>> model = po.models.DeepNetFeatures(tv_model, ["layer2", "layer4"], norm)
-       >>> model(img).shape
-       torch.Size([1, 501760])
+      >>> model = po.models.DeepNetFeatures(tv_model, ["layer4"], norm)
+      >>> model(img).shape
+      torch.Size([1, 100352])
+      >>> model = po.models.DeepNetFeatures(tv_model, ["layer2", "layer4"], norm)
+      >>> model(img).shape
+      torch.Size([1, 501760])
 
     The order of elements in ``return_nodes`` does not matter: the outputs are always
     returned based on their order in ``model``.
@@ -220,9 +220,9 @@ class DeepNetFeatures(torch.nn.Module):
     Visualize model representation with :meth:`plot_representation`:
 
     .. plot::
-       :context: close-figs
+      :context: close-figs
 
-       >>> fig, axes = model.plot_representation(model(img))
+      >>> fig, axes = model.plot_representation(model(img))
 
     Set ``postproc`` to perform post-processing on channel output. This can be used to,
     e.g., pick the activity of a specific channel in the output layer:
