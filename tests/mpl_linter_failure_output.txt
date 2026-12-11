@@ -31,7 +31,7 @@ tests/mpl_linter_failures.py:missing_newline2
 tests/mpl_linter_failures.py:video_directive_no_newline
 
 The following docstrings appear to have plot directives that save a video as something other than a gif (this check may be a false positive):
-tests/mpl_linter_failures.py:video_wrong_extension
+tests/mpl_linter_failures.py:video_wrong_extension (errors: ['test.mp4'])
 
 The following docstrings appear to have plot directives that save a video and don't have an correctly-formatted image directive immediately after:
 tests/mpl_linter_failures.py:video_wrong_extension

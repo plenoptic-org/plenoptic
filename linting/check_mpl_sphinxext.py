@@ -82,8 +82,8 @@ for p in paths:
         # the above would also match e.g., met.save("test.pt"), so exclude
         # anything saved to .pt
         save_video = [v[1] for v in save_video if not v[1].endswith(".pt")]
-        if not all([v.endswith(".gif") for v in save_video]):
-            save_videos.append((p, name))
+        if failed := [v for v in save_video if not v.endswith(".gif")]:
+            save_videos.append((p, name, failed))
         re_str = (
             r"^\.?\.? ?plot:?:?$\n.*\n\n?(  .*\n)*  >>>.*save\(\"(.*)\"\)\n\n"
             r"\.\. image:: \2"
@@ -159,8 +159,8 @@ if (
             "\nThe following docstrings appear to have plot directives that save a "
             "video as something other than a gif (this check may be a false positive):"
         )
-        for p, name in save_videos:
-            print(f"{p}:{name}")
+        for p, name, error in save_videos:
+            print(f"{p}:{name} (errors: {error})")
     if video_directives:
         print(
             "\nThe following docstrings appear to have plot directives that save a "
