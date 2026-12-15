@@ -27,24 +27,24 @@ authors:
   - name: Lyndon R. Duong
     equal-contrib: true
     orcid: 0000-0003-0575-1033
-    affiliation: 4
+    affiliation: 7
   - name: Pierre-Etienne Fiquet
     equal-contrib: true
     orcid: 0000-0002-8301-2220
     affiliation: 1
   - name: Daniel Herrera-Esposito
     orcid: 0000-0001-8181-9787
-    affiliation: 5
+    affiliation: 4
   - name: Emily E Meyer
     orcid: 0009-0004-1302-1510
-    affiliation: 6
+    affiliation: 5
   - name: Nikhil Parthasarathy
     equal-contrib: true
     orcid: 0000-0003-2572-6492
     affiliation: 7
   - name: Erica Shook
     orcid: 0009-0004-3657-7562
-    affiliation: 8
+    affiliation: 6
   - given-names: Sarah Jo
     surname: Venditto
     orcid: 0000-0003-4681-0538
@@ -55,17 +55,17 @@ authors:
   - name: Thomas E. Yerxa
     equal-contrib: true
     orcid: 0000-0003-2687-0816
-    affiliation: 9
+    affiliation: 7
   - name: Xinyuan Zhao
     equal-contrib: true
-    affiliation: 10
+    affiliation: 7
     orcid: 0000-0003-1770-631X
   - given-names: Raffles Xingqi
     surname: Zhu
     orcid: 0009-0006-1930-8912
   - name: Eero P. Simoncelli
     orcid: 0000-0002-1206-527X
-    affiliation: "1, 10"
+    affiliation: "1, 7"
 affiliations:
  - name: Center for Computational Neuroscience, Flatiron Institute, New York, NY, USA
    index: 1
@@ -73,20 +73,14 @@ affiliations:
    index: 2
  - name: School of Informatics, University of Edinburgh, Edinburgh, UK
    index: 3
- - name: Apple Inc., Cupertino, CA, USA
-   index: 4
  - name: School of Public and International Affairs, Princeton University, Princeton, NJ, USA
-   index: 5
+   index: 4
  - name: Department of Psychology, University of Pennsylvania, Philadelphia, PA, USA
-   index: 6
- - name: Google DeepMind, London, UK
-   index: 7
+   index: 5
  - name: Zuckerman Institute, Columbia University, New York, NY, USA
-   index: 8
- - name: Meta Inc., Menlo Park, CA, USA
-   index: 9
+   index: 6
  - name: Center for Neural Science, New York University, New York, NY, USA
-   index: 10
+   index: 7
 date: October 2026
 bibliography: paper.bib
 ---
