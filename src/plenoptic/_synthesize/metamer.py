@@ -65,6 +65,12 @@ class Metamer(_OptimizedSynthesis):
     penalty_lambda
         Weight of the penalty term. Must be non-negative.
 
+    Notes
+    -----
+    If :attr:`model`, :attr:`loss_function`, and/or :attr:`penalty_function`
+    have a ``to`` method (most likely, that means they are :class:`torch.nn.Module`
+    objects), we move them between devices / dtypes when :meth:`to` is called.
+
     References
     ----------
     .. [1] J Portilla and E P Simoncelli. A Parametric Texture Model
@@ -139,10 +145,6 @@ class Metamer(_OptimizedSynthesis):
       >>> met.synthesize(50)
       >>> example_figure(met)
       <Figure size ...>
-
-    Note that both :attr:`loss_function` and :attr:`penalty_function` can be
-    :class:`torch.nn.Module` objects, in which case we can move them between devices
-    and dtypes. See :meth:`to` for more.
 
     Change the contribution of the penalty to the objective function.
     :attr:`penalty_lambda` must be a non-negative scalar.
@@ -1468,6 +1470,12 @@ class MetamerCTF(Metamer):
           to all of them at the end.
 
         (see :ref:`Metamer tutorial <metamer-nb>` for more details).
+
+    Notes
+    -----
+    If :attr:`model`, :attr:`loss_function`, and/or :attr:`penalty_function`
+    have a ``to`` method (most likely, that means they are :class:`torch.nn.Module`
+    objects), we move them between devices / dtypes when :meth:`to` is called.
 
     References
     ----------

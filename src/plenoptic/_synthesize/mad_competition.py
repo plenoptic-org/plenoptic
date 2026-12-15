@@ -78,6 +78,13 @@ class MADCompetition(_OptimizedSynthesis):
     penalty_lambda
         Weight of the penalty term. Must be non-negative.
 
+    Notes
+    -----
+    If :attr:`optimized_metric`, :attr:`reference_metric`, and/or
+    :attr:`penalty_function` have a ``to`` method (most likely, that means
+    they are :class:`torch.nn.Module` objects), we move them between devices /
+    dtypes when :meth:`to` is called.
+
     References
     ----------
     .. [1] Wang, Z., & Simoncelli, E. P. (2008). Maximum differentiation (MAD)
@@ -159,10 +166,6 @@ class MADCompetition(_OptimizedSynthesis):
       >>> mad.synthesize(200)
       >>> example_figure(mad)
       <Figure size ...>
-
-    Note that :attr:`optimized_metric`, :attr:`reference_metric`, and
-    :attr:`penalty_function` can be :class:`torch.nn.Module` objects, in which
-    case we can move them between devices and dtypes. See :meth:`to` for more.
 
     Change the contribution of the penalty to the objective function.
     :attr:`penalty_lambda` must be a non-negative scalar.
