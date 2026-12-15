@@ -52,6 +52,7 @@ repos:
       name: Check for malformed sphinx directives
       types_or: ["python", "rst", "markdown"]
       entry: python linting/check_sphinx_directives.py
+      files: ^(src/|docs/)
     - id: check-tutorials
       language: system
       name: Check for issues with markdown tutorial notebooks
@@ -116,6 +117,12 @@ repos:
       entry: python linting/check_myst-nb.py
       types_or: ["markdown"]
       files: ^docs/
+    - id: check-mpl-sphinxext
+      language: system
+      name: Ensure all sphinx plot directives are properly formatted
+      entry: python linting/check_mpl_sphinxext.py
+      types_or: ["python"]
+      files: ^src/
 
 - repo: https://github.com/codespell-project/codespell
   # Configuration for codespell is in pyproject.toml

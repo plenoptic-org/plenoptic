@@ -203,6 +203,7 @@ def fetch_data(dataset_name: str) -> pathlib.Path:
     Examples
     --------
     .. plot::
+      :context: reset
 
       >>> import plenoptic as po
       >>> path = po.data.fetch_data("portilla_simoncelli_images.tar.gz")

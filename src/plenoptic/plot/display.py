@@ -351,21 +351,19 @@ def imshow(
     computing the range. Note the different ranges in the two rows below:
 
     .. plot::
-        :context: close-figs
+      :context: close-figs
 
-        >>> einstein_curie_scaled = torch.cat(
-        ...     [einstein, curie, einstein * 2, curie * 2]
-        ... )
-        >>> po.plot.imshow(einstein_curie_scaled, vrange="auto1row", col_wrap=2)
-        <PyrFigure size ... with 4 Axes>
+      >>> einstein_curie_scaled = torch.cat([einstein, curie, einstein * 2, curie * 2])
+      >>> po.plot.imshow(einstein_curie_scaled, vrange="auto1row", col_wrap=2)
+      <PyrFigure size ... with 4 Axes>
 
     Similarly, you can set the columns to have the same range using ``"autoNcol"``:
 
     .. plot::
-        :context: close-figs
+      :context: close-figs
 
-        >>> po.plot.imshow(einstein_curie_scaled, vrange="auto1col", col_wrap=2)
-        <PyrFigure size ... with 4 Axes>
+      >>> po.plot.imshow(einstein_curie_scaled, vrange="auto1col", col_wrap=2)
+      <PyrFigure size ... with 4 Axes>
 
     See the Examples Section in :func:`~plenoptic.plot.pyrshow` for an example using
     ``"autoNcolcomplex"`` to plot complex images with the same vmin/vmax across columns.
@@ -374,12 +372,12 @@ def imshow(
     one for each image:
 
     .. plot::
-        :context: close-figs
+      :context: close-figs
 
-        >>> einstein_curie = torch.cat([einstein, curie, einstein, curie])
-        >>> vrange_list = [(0, 1), (0, 2), (0, 3), (0, 4)]
-        >>> po.plot.imshow(einstein_curie, vrange=vrange_list, col_wrap=2)
-        <PyrFigure size ... with 4 Axes>
+      >>> einstein_curie = torch.cat([einstein, curie, einstein, curie])
+      >>> vrange_list = [(0, 1), (0, 2), (0, 3), (0, 4)]
+      >>> po.plot.imshow(einstein_curie, vrange=vrange_list, col_wrap=2)
+      <PyrFigure size ... with 4 Axes>
 
     The ``zoom`` argument allows users to set the ratio of display to image pixels,
     increasing or decreasing the size of the resulting plot:
@@ -865,18 +863,18 @@ def animshow(
     .. plot::
       :context: reset
 
-        >>> import plenoptic as po
-        >>> import torch
-        >>> n_frames = 20
-        >>> # create a tensor with 20 identical einstein images
-        >>> images = po.data.einstein().repeat(1, 1, n_frames, 1, 1)
-        >>> # create the noise strength vector
-        >>> noise = torch.linspace(0, 1, n_frames).reshape(1, 1, n_frames, 1, 1)
-        >>> # add the einstein image to the noise
-        >>> images = images + noise * torch.rand_like(images)
-        >>> ani = po.plot.animshow(images, vrange=(0, 1))
-        >>> # Save the video (here we're saving it as a .gif)
-        >>> ani.save("noisy_einstein.gif")
+      >>> import plenoptic as po
+      >>> import torch
+      >>> n_frames = 20
+      >>> # create a tensor with 20 identical einstein images
+      >>> images = po.data.einstein().repeat(1, 1, n_frames, 1, 1)
+      >>> # create the noise strength vector
+      >>> noise = torch.linspace(0, 1, n_frames).reshape(1, 1, n_frames, 1, 1)
+      >>> # add the einstein image to the noise
+      >>> images = images + noise * torch.rand_like(images)
+      >>> ani = po.plot.animshow(images, vrange=(0, 1))
+      >>> # Save the video (here we're saving it as a .gif)
+      >>> ani.save("noisy_einstein.gif")
 
     .. image:: noisy_einstein.gif
 
@@ -1077,16 +1075,14 @@ def pyrshow(
     Plot the steerable pyramid coefficients of a single image:
 
     .. plot::
-        :context: close-figs
+      :context: reset
 
-        >>> import plenoptic as po
-        >>> einstein = po.data.einstein()
-        >>> spyr = po.process.SteerablePyramidFreq(
-        ...     einstein.shape[-2:], height=3, order=2
-        ... )
-        >>> coeffs = spyr(einstein)
-        >>> po.plot.pyrshow(coeffs, vrange="auto1pyr")
-        <PyrFigure size ... with 12 Axes>
+      >>> import plenoptic as po
+      >>> einstein = po.data.einstein()
+      >>> spyr = po.process.SteerablePyramidFreq(einstein.shape[-2:], height=3, order=2)
+      >>> coeffs = spyr(einstein)
+      >>> po.plot.pyrshow(coeffs, vrange="auto1pyr")
+      <PyrFigure size ... with 12 Axes>
 
     Note that here we are using vrange ``"auto1pyr"``, which computes the
     vmin/vmax independently for each scale but uses the same vrange across
@@ -1097,31 +1093,31 @@ def pyrshow(
     gives the same result as ``"autoNpyr"`` just without the residuals:
 
     .. plot::
-       :context: close-figs
+      :context: close-figs
 
-       >>> po.plot.pyrshow(coeffs, vrange="auto1row", show_residuals=False)
-       <PyrFigure size ... with 9 Axes>
+      >>> po.plot.pyrshow(coeffs, vrange="auto1row", show_residuals=False)
+      <PyrFigure size ... with 9 Axes>
 
     and we can plot the residuals separately using ``"imshow"``:
 
     .. plot::
-       :context: close-figs
+      :context: close-figs
 
-        >>> residuals = [coeffs["residual_highpass"], coeffs["residual_lowpass"]]
-        >>> po.plot.imshow(residuals)
-        <PyrFigure size ... with 2 Axes>
+      >>> residuals = [coeffs["residual_highpass"], coeffs["residual_lowpass"]]
+      >>> po.plot.imshow(residuals)
+      <PyrFigure size ... with 2 Axes>
 
     Plot the coefficients of a complex steerable pyramid:
 
     .. plot::
-       :context: close-figs
+      :context: close-figs
 
-        >>> spyr = po.process.SteerablePyramidFreq(
-        ...     einstein.shape[-2:], height=3, order=2, is_complex=True
-        ... )
-        >>> coeffs = spyr(einstein)
-        >>> po.plot.pyrshow(coeffs)
-        <PyrFigure size ... with 24 Axes>
+      >>> spyr = po.process.SteerablePyramidFreq(
+      ...     einstein.shape[-2:], height=3, order=2, is_complex=True
+      ... )
+      >>> coeffs = spyr(einstein)
+      >>> po.plot.pyrshow(coeffs)
+      <PyrFigure size ... with 24 Axes>
 
     Note that the images alternate between real and imaginary parts.
 
@@ -1130,14 +1126,14 @@ def pyrshow(
     ``"autoNcolcomplex"``:
 
     .. plot::
-       :context: close-figs
+      :context: close-figs
 
-        >>> spyr = po.process.SteerablePyramidFreq(
-        ...     einstein.shape[-2:], height=3, order=2, is_complex=True
-        ... )
-        >>> coeffs = spyr(einstein)
-        >>> po.plot.pyrshow(coeffs, vrange="auto1colcomplex", show_residuals=False)
-        <PyrFigure size ... with 18 Axes>
+      >>> spyr = po.process.SteerablePyramidFreq(
+      ...     einstein.shape[-2:], height=3, order=2, is_complex=True
+      ... )
+      >>> coeffs = spyr(einstein)
+      >>> po.plot.pyrshow(coeffs, vrange="auto1colcomplex", show_residuals=False)
+      <PyrFigure size ... with 18 Axes>
 
     Note that to use ``"autoNcolcomplex"`` you must set ``show_residuals=False``.
     You can then plot the residuals separately using :func:`~plenoptic.plot.imshow`.

@@ -292,6 +292,7 @@ def normalized_laplacian_pyramid(img: torch.Tensor) -> list[torch.Tensor]:
     Examples
     --------
     .. plot::
+      :context: reset
 
       >>> import plenoptic as po
       >>> img = po.data.einstein()
