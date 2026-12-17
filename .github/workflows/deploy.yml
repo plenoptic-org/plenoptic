@@ -63,10 +63,9 @@ jobs:
         # we wrap the whole thing in quotes so bash doesn't try to interpret the
         # square brackets but passes them directly to pip install. the
         # extra-index-url is so we install cpu version of pytorch (saves time)
-        # and the uploaded-prior-to means we use a 1 week dependency cooldown
       shell: bash
       run: |
-        pip install "$(ls dist/*whl)[dev,nb]" --extra-index-url https://download.pytorch.org/whl/cpu --uploaded-prior-to P7D
+        pip install "$(ls dist/*whl)[dev,nb]" --extra-index-url https://download.pytorch.org/whl/cpu
     - name: Run tests
       run: |
         pytest -n auto
