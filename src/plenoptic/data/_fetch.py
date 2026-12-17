@@ -69,6 +69,7 @@ REGISTRY = {
     "spyr_power.pt": "3c1098fdd53fc9755ef21cfe2d3887a0ee012eb2d3c57bb736f0e747773c72a4",  # noqa: E501
     "spyr_mask.tar.gz": "668e0de9206e17dcac3c7b0bb3a3b66b0fd395494fb78c28948dcf46046cc52a",  # noqa: E501
     "visual_diversity_penalty.tar.gz": "16ef8a9463b0bfe063681609a84e685b43064fabb6554de2cf3d07350045408a",  # noqa: E501
+    "color_texture_images.tar.gz": "310596a71e375bd64fa36c6717b9f0afd04c165f2a382901d6e1cf07895df33b",  # noqa: E501
 }
 
 OSF_TEMPLATE = "https://osf.io/download/{}"
@@ -122,6 +123,7 @@ REGISTRY_URLS = {
     "spyr_power.pt": OSF_TEMPLATE.format("z2nv4/?revision=2"),
     "spyr_mask.tar.gz": OSF_TEMPLATE.format("623he/?revision=1"),
     "visual_diversity_penalty.tar.gz": OSF_TEMPLATE.format("j53pc/?revision=14"),
+    "color_texture_images.tar.gz": OSF_TEMPLATE.format("hwm5p/?revision=1"),
 }
 
 #: List of files that can be downloaded using :func:`~plenoptic.data.fetch_data`
@@ -140,6 +142,7 @@ DOWNLOADABLE_FILES = [
     "caltech256_burger.jpg",
     "datasaurus.tar.gz",
     "datasaurus_metamers.tar.gz",
+    "color_texture_images.tar.gz",
 ]
 
 retriever = pooch.create(
