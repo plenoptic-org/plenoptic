@@ -833,6 +833,111 @@ class TestMAD:
         mad.mad_image - mad.image
         mad.synthesize(max_iter=5)
 
+    @pytest.mark.parametrize("metric", [po.metric.mse, ModuleMetric, NonModuleMetric])
+    @pytest.mark.parametrize("penalty_type", ["func", "Module"])
+    def test_to_module_dtype(self, curie_img, metric, penalty_type):
+        gauss = po.models.Gaussian(31).eval().to(DEVICE)
+        po.remove_grad(gauss)
+        penalty_target = gauss(po.data.einstein().to(DEVICE))
+        if penalty_type == "Module":
+
+            class Penalty(torch.nn.Module):
+                def __init__(self):
+                    super().__init__()
+                    self.model = gauss
+                    self.register_buffer("penalty_target", penalty_target)
+
+                def forward(self, x):
+                    return po.loss.mse(self.model(x), self.penalty_target)
+
+            penalty = Penalty()
+            expectation = does_not_raise()
+        elif penalty_type == "func":
+
+            def penalty(x):
+                return po.loss.mse(gauss(x), penalty_target)
+
+            if DEVICE.type == "cuda":
+                failure = r"Input type \(torch.cuda.DoubleTensor\)"
+            elif DEVICE.type == "cpu":
+                failure = r"expected scalar type Double but found Float"
+            expectation = pytest.raises(RuntimeError, match=failure)
+        # if metric is not the po.metric.mse function above, initialize it here,
+        # otherwise we can get a weird state-dependence
+        if not inspect.isfunction(metric):
+            metric = metric()
+        mad = po.MADCompetition(
+            curie_img,
+            metric,
+            po.loss.l2_norm,
+            "min",
+            metric_tradeoff_lambda=1,
+            penalty_function=penalty,
+        )
+        mad.synthesize(max_iter=5)
+        mad.to(torch.float64)
+        assert mad.initial_image.dtype == torch.float64
+        assert mad.image.dtype == torch.float64
+        assert mad.mad_image.dtype == torch.float64
+        # initial_image doesn't get used anywhere after init, so check it like
+        # this
+        mad.initial_image - mad.image
+        mad.mad_image - mad.image
+        with expectation:
+            mad.synthesize(max_iter=5)
+        # reset so we don't mess up further tests
+        mad.to(torch.float32)
+
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
+    @pytest.mark.parametrize("metric", [po.metric.mse, ModuleMetric, NonModuleMetric])
+    @pytest.mark.parametrize("penalty_type", ["func", "Module"])
+    def test_to_module_device(self, curie_img, metric, penalty_type):
+        gauss = po.models.Gaussian(31).eval().to(DEVICE)
+        po.remove_grad(gauss)
+        penalty_target = gauss(po.data.einstein().to(DEVICE))
+        if penalty_type == "Module":
+
+            class Penalty(torch.nn.Module):
+                def __init__(self):
+                    super().__init__()
+                    self.model = gauss
+                    self.register_buffer("penalty_target", penalty_target)
+
+                def forward(self, x):
+                    return po.loss.mse(self.model(x), self.penalty_target)
+
+            penalty = Penalty()
+            expectation = does_not_raise()
+        elif penalty_type == "func":
+
+            def penalty(x):
+                return po.loss.mse(gauss(x), penalty_target)
+
+            failure = r"Input type \(torch.FloatTensor\)"
+            expectation = pytest.raises(RuntimeError, match=failure)
+        # if metric is not the po.metric.mse function above, initialize it here,
+        # otherwise we can get a weird state-dependence
+        if not inspect.isfunction(metric):
+            metric = metric()
+        mad = po.MADCompetition(
+            curie_img,
+            metric,
+            po.loss.l2_norm,
+            "min",
+            metric_tradeoff_lambda=1,
+            penalty_function=penalty,
+        )
+        mad.synthesize(max_iter=5)
+        mad.to("cpu")
+        # initial_image doesn't get used anywhere after init, so check it like
+        # this
+        mad.initial_image - mad.image
+        mad.mad_image - mad.image
+        with expectation:
+            mad.synthesize(max_iter=5)
+        # reset so we don't mess up further tests
+        mad.to(DEVICE)
+
     @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
     def test_map_location(self, curie_img, tmp_path):
         mad = po.MADCompetition(

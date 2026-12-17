@@ -6,6 +6,7 @@ identical. They allow researchers to better understand the information which hav
 effect on a model's output, also known as their invariances.
 """  # numpydoc ignore=EX01
 
+import contextlib
 import warnings
 from collections import OrderedDict
 from collections.abc import Callable
@@ -63,6 +64,12 @@ class Metamer(_OptimizedSynthesis):
         documentation for details and examples.
     penalty_lambda
         Weight of the penalty term. Must be non-negative.
+
+    Notes
+    -----
+    If :attr:`model`, :attr:`loss_function`, and/or :attr:`penalty_function`
+    have a ``to`` method (most likely, that means they are :class:`torch.nn.Module`
+    objects), we move them between devices / dtypes when :meth:`to` is called.
 
     References
     ----------
@@ -935,6 +942,10 @@ class Metamer(_OptimizedSynthesis):
         r"""
         Move and/or cast the parameters and buffers.
 
+        .. versionchanged:: 2.1.3
+           No longer warns when unable to call model.to, to match
+           :class:`~plenoptic.MADCompetition` behavior.
+
         This can be called as
 
         .. code:: python
@@ -989,15 +1000,21 @@ class Metamer(_OptimizedSynthesis):
         torch.float64
         >>> met.model(met.image).dtype
         torch.float64
+
+        If :attr:`loss_function` and/or :attr:`penalty_function` have ``to`` methods
+        (most likely, that means they are :class:`torch.nn.Module` objects), they will
+        also be moved over.
         """  # numpydoc ignore=PR01,PR02
         attrs = ["_image", "_target_representation", "_metamer", "_saved_metamer"]
         super().to(*args, attrs=attrs, **kwargs)
         # try to call .to() on model. this should work, but it might fail if e.g., this
         # a custom model that doesn't inherit torch.nn.Module
-        try:
+        with contextlib.suppress(AttributeError):
             self._model = self._model.to(*args, **kwargs)
-        except AttributeError:
-            warnings.warn("Unable to call model.to(), so we leave it as is.")
+        with contextlib.suppress(AttributeError):
+            self._loss_function = self._loss_function.to(*args, **kwargs)
+        with contextlib.suppress(AttributeError):
+            self._penalty_function = self._penalty_function.to(*args, **kwargs)
 
     def load(
         self,
@@ -1453,6 +1470,12 @@ class MetamerCTF(Metamer):
           to all of them at the end.
 
         (see :ref:`Metamer tutorial <metamer-nb>` for more details).
+
+    Notes
+    -----
+    If :attr:`model`, :attr:`loss_function`, and/or :attr:`penalty_function`
+    have a ``to`` method (most likely, that means they are :class:`torch.nn.Module`
+    objects), we move them between devices / dtypes when :meth:`to` is called.
 
     References
     ----------
@@ -2036,6 +2059,10 @@ class MetamerCTF(Metamer):
         torch.float64
         >>> met.model(met.image).dtype
         torch.float64
+
+        If :attr:`loss_function` and/or :attr:`penalty_function` have ``to`` methods
+        (most likely, that means they are :class:`torch.nn.Module` objects), they will
+        also be moved over.
         """  # numpydoc ignore=PR01,PR02
         super().to(*args, **kwargs)
         # if synthesize has been called at least once and we have not finished moving

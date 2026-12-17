@@ -209,7 +209,7 @@ def relative_sse(synth_rep: Tensor, ref_rep: Tensor, **kwargs: Any) -> Tensor:
 def _groupwise_l2_norm_weights(
     model: torch.nn.Module,
     image: Tensor,
-    reweighting_dict: dict[str, Tensor | float] | None = None,
+    reweighting_dict: dict[str, Tensor | float | list[float]] | None = None,
 ) -> dict[str, Tensor]:
     r"""
     Compute groupwise L2 norm, as a tensor for reweighting.
@@ -271,6 +271,10 @@ def _groupwise_l2_norm_weights(
     """
     if reweighting_dict is None:
         reweighting_dict = {}
+    reweighting_dict = {
+        k: torch.as_tensor(v, dtype=image.dtype, device=image.device)
+        for k, v in reweighting_dict.items()
+    }
     weights = {}
     rep = model.convert_to_dict(model(image))
     if not isinstance(rep, OrderedDict):
@@ -295,13 +299,13 @@ def _groupwise_l2_norm_weights(
 def groupwise_relative_l2_norm_factory(
     model: torch.nn.Module,
     image: Tensor,
-    reweighting_dict: dict[str, Tensor | float] | None = None,
+    reweighting_dict: dict[str, Tensor | float | list[float]] | None = None,
 ) -> Callable[[Tensor, Tensor], Tensor]:
     r"""
     Create loss function that computes groupwise relative L2 norm for synthesis.
 
-    This loss factory returns a callable which should make optimization easier when
-    used as the ``loss_function`` when initializing
+    This loss factory returns a callable :class:`torch.nn.Module` which should make
+    optimization easier when used as the ``loss_function`` when initializing
     :class:`~plenoptic.Metamer` for synthesizing metamers. The
     resulting loss function will normalize each group within the representation by the
     L2 norm of that group on ``image``, which should be the target image for that
@@ -335,7 +339,7 @@ def groupwise_relative_l2_norm_factory(
 
     Returns
     -------
-    loss_func
+    groupwise_l2_loss
         A callable to use as your loss function for metamer synthesis.
 
     Raises
@@ -424,26 +428,33 @@ def groupwise_relative_l2_norm_factory(
     weights = _groupwise_l2_norm_weights(model, image, reweighting_dict)
     weights = model.convert_to_tensor(weights)
 
-    def loss(x: Tensor, y: Tensor) -> Tensor:  # numpydoc ignore=GL08
-        return l2_norm(weights * x, weights * y)
+    class GroupwiseL2Loss(torch.nn.Module):
+        # numpydoc ignore=GL08
+        def __init__(self):
+            super().__init__()
+            self.register_buffer("weights", weights)
 
-    return loss
+        def forward(self, x: Tensor, y: Tensor) -> Tensor:
+            # numpydoc ignore=GL08
+            return l2_norm(self.weights * x, self.weights * y)
+
+    return GroupwiseL2Loss()
 
 
 def portilla_simoncelli_loss_factory(
     model: "PortillaSimoncelli",
     image: Tensor,
-    reweighting_dict: dict[str, Tensor | float] | None = None,
+    reweighting_dict: dict[str, Tensor | float | list[float]] | None = None,
 ) -> Callable[[Tensor, Tensor], Tensor]:
     """
     Create the loss function required for ``PortillaSimoncelli`` metamer synthesis.
 
-    This loss factory returns a callable which should be used as the ``loss_function``
-    when initializing :class:`~plenoptic.Metamer` for synthesizing
-    metamers with the
-    :class:`~plenoptic.models.PortillaSimoncelli` model. It
-    zeroes the model's representation of the images' min/max pixel values and increases
-    the weight on the variance of the highpass residuals before computing the L2-norm.
+    This loss factory returns a callable :class:`torch.nn.Module` which should be used
+    as the ``loss_function`` when initializing :class:`~plenoptic.Metamer` for
+    synthesizing metamers with the :class:`~plenoptic.models.PortillaSimoncelli` model.
+    It zeroes the model's representation of the images' min/max pixel values and
+    increases the weight on the variance of the highpass residuals before computing the
+    L2-norm.
 
     The optional ``reweighting_dict`` argument allows users to tweak the weights. If not
     ``None``, keys should be a subset of those found in the output of
@@ -470,7 +481,7 @@ def portilla_simoncelli_loss_factory(
 
     Returns
     -------
-    loss_func
+    portilla_simoncelli_loss
         A callable to use as your loss function for ``PortillaSimoncelli`` metamer
         synthesis.
 
@@ -527,9 +538,7 @@ def portilla_simoncelli_loss_factory(
     >>> img2 = torch.rand_like(img)
     >>> model = po.models.PortillaSimoncelli(img.shape[-2:])
     >>> rep = model.convert_to_dict(model(img))
-    >>> pixel_stats = torch.as_tensor([10, 10, 10, 10, 0, 0])
-    >>> pixel_stats = pixel_stats * torch.ones_like(rep["pixel_statistics"])
-    >>> reweighting_dict = {"pixel_statistics": pixel_stats}
+    >>> reweighting_dict = {"pixel_statistics": [10, 10, 10, 10, 0, 0]}
     >>> loss = po.loss.portilla_simoncelli_loss_factory(model, img, reweighting_dict)
     >>> loss(model(img), model(img2))
     tensor(35.1118)
@@ -550,6 +559,10 @@ def portilla_simoncelli_loss_factory(
     """
     if reweighting_dict is None:
         reweighting_dict = {}
+    reweighting_dict = {
+        k: torch.as_tensor(v, dtype=image.dtype, device=image.device)
+        for k, v in reweighting_dict.items()
+    }
     weights = model.convert_to_dict(torch.ones_like(model(image)))
     # do this before adding defaults for pixel_stats and var_highpass_residual
     if extra_keys := set(reweighting_dict.keys()) - set(weights.keys()):
@@ -594,7 +607,14 @@ def portilla_simoncelli_loss_factory(
         weights[k] *= reweighting_dict.get(k, 1)
     weights = model.convert_to_tensor(weights)
 
-    def loss(x: Tensor, y: Tensor) -> Tensor:  # numpydoc ignore=GL08
-        return l2_norm(weights * x, weights * y)
+    class PortillaSimoncelliLoss(torch.nn.Module):
+        # numpydoc ignore=GL08
+        def __init__(self):
+            super().__init__()
+            self.register_buffer("weights", weights)
 
-    return loss
+        def forward(self, x: Tensor, y: Tensor) -> Tensor:
+            # numpydoc ignore=GL08
+            return l2_norm(self.weights * x, self.weights * y)
+
+    return PortillaSimoncelliLoss()
