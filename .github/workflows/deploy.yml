@@ -61,10 +61,11 @@ jobs:
         # earlier step, so the bit in `$()` will expand to that single file,
         # then we pass [dev] to get specify the optional dev dependencies, and
         # we wrap the whole thing in quotes so bash doesn't try to interpret the
-        # square brackets but passes them directly to pip install
+        # square brackets but passes them directly to pip install. the
+        # extra-index-url is so we install cpu version of pytorch (saves time)
       shell: bash
       run: |
-        pip install "$(ls dist/*whl)[dev,nb]" papermill
+        pip install "$(ls dist/*whl)[dev,nb]" --extra-index-url https://download.pytorch.org/whl/cpu
     - name: Run tests
       run: |
         pytest -n auto
