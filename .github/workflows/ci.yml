@@ -36,9 +36,8 @@ jobs:
       run: |
         # using the --upgrade and --upgrade-strategy eager flags ensures that
         # pip will always install the latest allowed version of all
-        # dependencies, to make sure the cache doesn't go stale. However, we use
-        # `uploaded-prior-to` so we give a week cooldown
-        pip install --upgrade --upgrade-strategy eager .[docs] --extra-index-url https://download.pytorch.org/whl/cpu --uploaded-prior-to P7D
+        # dependencies, to make sure the cache doesn't go stale
+        pip install --upgrade --upgrade-strategy eager .[docs] --extra-index-url https://download.pytorch.org/whl/cpu
     - name: Check improts
       run: |
         EAGER_IMPORT=1 python -c "import plenoptic"
@@ -78,7 +77,7 @@ jobs:
         rm -rf ${RELEASE_NAME}
     - name: Install dependencies
       run: |
-        pip install --upgrade --upgrade-strategy eager .[nb] --extra-index-url https://download.pytorch.org/whl/cpu --uploaded-prior-to P7D
+        pip install --upgrade --upgrade-strategy eager .[nb] --extra-index-url https://download.pytorch.org/whl/cpu
     - name: Run notebooks
       run: |
         for file in $(find docs/ -name '*.md'); do
@@ -110,7 +109,7 @@ jobs:
         # using the --upgrade and --upgrade-strategy eager flags ensures that
         # pip will always install the latest allowed version of all
         # dependencies, to make sure the cache doesn't go stale
-        pip install --upgrade --upgrade-strategy eager .[test] --extra-index-url https://download.pytorch.org/whl/cpu --uploaded-prior-to P7D
+        pip install --upgrade --upgrade-strategy eager .[test] --extra-index-url https://download.pytorch.org/whl/cpu
     - name: Run doctests with pytest
       run: |
         # 1. ignore warnings in doctests, since otherwise pytest fails (except
@@ -138,7 +137,7 @@ jobs:
         # using the --upgrade and --upgrade-strategy eager flags ensures that
         # pip will always install the latest allowed version of all
         # dependencies, to make sure the cache doesn't go stale
-        pip install --upgrade --upgrade-strategy eager .[docs] --extra-index-url https://download.pytorch.org/whl/cpu --uploaded-prior-to P7D
+        pip install --upgrade --upgrade-strategy eager .[docs] --extra-index-url https://download.pytorch.org/whl/cpu
     - name: Build docs (no notebooks)
       run: |
         # this is needed to create the sphinx obj.inv file. suppress warning
@@ -168,7 +167,7 @@ jobs:
         # using the --upgrade and --upgrade-strategy eager flags ensures that
         # pip will always install the latest allowed version of all
         # dependencies, to make sure the cache doesn't go stale
-        pip install --upgrade --upgrade-strategy eager .[test] --extra-index-url https://download.pytorch.org/whl/cpu --uploaded-prior-to P7D
+        pip install --upgrade --upgrade-strategy eager .[test] --extra-index-url https://download.pytorch.org/whl/cpu
     - name: Run tests with pytest
       run: |
         pytest --cov-report xml
