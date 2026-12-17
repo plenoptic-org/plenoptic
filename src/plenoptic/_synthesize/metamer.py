@@ -68,6 +68,12 @@ class Metamer(_OptimizedSynthesis):
         equally to all penalty functions. If a list, must be of the same length as
         ``penalty_function`` and will be multiplied in order.
 
+    Notes
+    -----
+    If :attr:`model`, :attr:`loss_function`, and/or :attr:`penalty_function`
+    have a ``to`` method (most likely, that means they are :class:`torch.nn.Module`
+    objects), we move them between devices / dtypes when :meth:`to` is called.
+
     References
     ----------
     .. [1] J Portilla and E P Simoncelli. A Parametric Texture Model
@@ -142,10 +148,6 @@ class Metamer(_OptimizedSynthesis):
       >>> met.synthesize(50)
       >>> example_figure(met)
       <Figure size ...>
-
-    Note that both :attr:`loss_function` and :attr:`penalty_function` can be
-    :class:`torch.nn.Module` objects, in which case we can move them between devices
-    and dtypes. See :meth:`to` for more.
 
     Change the contribution of the penalty to the objective function.
     :attr:`penalty_lambda` must be a non-negative scalar.
@@ -1013,50 +1015,7 @@ class Metamer(_OptimizedSynthesis):
 
         If :attr:`loss_function` and/or :attr:`penalty_function` have ``to`` methods
         (most likely, that means they are :class:`torch.nn.Module` objects), they will
-        also be moved over. Below, we construct a (somewhat contrived) example where our
-        penalty uses :class:`~plenoptic.models.Gaussian` to encourage the metamer to
-        have similar low frequency information to a different image, and demonstrate the
-        difference between the functional and object-based versions:
-
-        >>> gauss = po.models.Gaussian(31).eval()
-        >>> po.remove_grad(gauss)
-        >>> penalty_target = gauss(po.data.curie())
-        >>> def penalty(x):
-        ...     return po.loss.mse(gauss(x), penalty_target)
-        >>> img = po.data.einstein()
-        >>> model = po.models.LuminanceGainControl(31, pretrained=True).eval()
-        >>> po.remove_grad(model)
-        >>> met = po.Metamer(img, model, penalty_function=penalty)
-        >>> met.penalty_function(met.image)
-        tensor(0.0976)
-        >>> # With functions, we have to manually move any related torch modules.
-        >>> met.to(torch.float64)
-        >>> met.penalty_function(met.image)
-        Traceback (most recent call last):
-        RuntimeError: expected scalar type Double but found Float
-        >>> gauss.to(torch.float64)
-        Gaussian()
-        >>> met.penalty_function(met.image)
-        tensor(0.0976, dtype=torch.float64)
-        >>> # But with a Module, met.to method will handle this for us
-        >>> class Penalty(torch.nn.Module):
-        ...     def __init__(self):
-        ...         super().__init__()
-        ...         self.model = po.models.Gaussian(31).eval()
-        ...         po.remove_grad(self.model)
-        ...         self.register_buffer("penalty_target", self.model(po.data.curie()))
-        ...
-        ...     def forward(self, x):
-        ...         return po.loss.mse(self.model(x), self.penalty_target)
-        >>> img = po.data.einstein()
-        >>> model = po.models.LuminanceGainControl(31, pretrained=True).eval()
-        >>> po.remove_grad(model)
-        >>> met = po.Metamer(img, model, penalty_function=Penalty())
-        >>> met.penalty_function(met.image)
-        tensor(0.0976)
-        >>> met.to(torch.float64)
-        >>> met.penalty_function(met.image)
-        tensor(0.0976, dtype=torch.float64)
+        also be moved over.
         """  # numpydoc ignore=PR01,PR02
         attrs = [
             "_image",
@@ -1532,6 +1491,12 @@ class MetamerCTF(Metamer):
           to all of them at the end.
 
         (see :ref:`Metamer tutorial <metamer-nb>` for more details).
+
+    Notes
+    -----
+    If :attr:`model`, :attr:`loss_function`, and/or :attr:`penalty_function`
+    have a ``to`` method (most likely, that means they are :class:`torch.nn.Module`
+    objects), we move them between devices / dtypes when :meth:`to` is called.
 
     References
     ----------
@@ -2120,48 +2085,7 @@ class MetamerCTF(Metamer):
 
         If :attr:`loss_function` and/or :attr:`penalty_function` have ``to`` methods
         (most likely, that means they are :class:`torch.nn.Module` objects), they will
-        also be moved over. Below, we construct a (somewhat contrived) example where our
-        penalty uses :class:`~plenoptic.models.Gaussian` to encourage the metamer to
-        have similar low frequency information to a different image, and demonstrate the
-        difference between the functional and object-based versions:
-
-        >>> gauss = po.models.Gaussian(31).eval()
-        >>> po.remove_grad(gauss)
-        >>> penalty_target = gauss(po.data.curie())
-        >>> def penalty(x):
-        ...     return po.loss.mse(gauss(x), penalty_target)
-        >>> img = po.data.reptile_skin()
-        >>> model = po.models.PortillaSimoncelli(img.shape[-2:])
-        >>> met = po.MetamerCTF(img, model, penalty_function=penalty)
-        >>> met.penalty_function(met.image)
-        tensor(0.0995)
-        >>> # With functions, we have to manually move any related torch modules.
-        >>> met.to(torch.float64)
-        >>> met.penalty_function(met.image)
-        Traceback (most recent call last):
-        RuntimeError: expected scalar type Double but found Float
-        >>> gauss.to(torch.float64)
-        Gaussian()
-        >>> met.penalty_function(met.image)
-        tensor(0.0995, dtype=torch.float64)
-        >>> # But with a Module, met.to method will handle this for us
-        >>> class Penalty(torch.nn.Module):
-        ...     def __init__(self):
-        ...         super().__init__()
-        ...         self.model = po.models.Gaussian(31).eval()
-        ...         po.remove_grad(self.model)
-        ...         self.register_buffer("penalty_target", self.model(po.data.curie()))
-        ...
-        ...     def forward(self, x):
-        ...         return po.loss.mse(self.model(x), self.penalty_target)
-        >>> img = po.data.reptile_skin()
-        >>> model = po.models.PortillaSimoncelli(img.shape[-2:])
-        >>> met = po.MetamerCTF(img, model, penalty_function=Penalty())
-        >>> met.penalty_function(met.image)
-        tensor(0.0995)
-        >>> met.to(torch.float64)
-        >>> met.penalty_function(met.image)
-        tensor(0.0995, dtype=torch.float64)
+        also be moved over.
         """  # numpydoc ignore=PR01,PR02
         super().to(*args, **kwargs)
         # if synthesize has been called at least once and we have not finished moving

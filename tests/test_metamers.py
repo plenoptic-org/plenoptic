@@ -1127,7 +1127,6 @@ class TestMetamers:
         elif to_type == "device" and DEVICE.type != "cpu":
             met.to(DEVICE)
 
-    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
     @pytest.mark.parametrize(
         "model",
         [
@@ -1136,12 +1135,11 @@ class TestMetamers:
         ],
         indirect=True,
     )
-    @pytest.mark.parametrize("to_type", ["dtype", "device"])
     @pytest.mark.filterwarnings(
         "ignore:Validating whether model can work with coarse-to-fine:UserWarning"
     )
     @pytest.mark.parametrize("penalty_type", ["func", "Module"])
-    def test_to_module(self, curie_img, model, to_type, penalty_type):
+    def test_to_module_dtype(self, curie_img, model, penalty_type):
         gauss = po.models.Gaussian(31).eval().to(DEVICE)
         po.remove_grad(gauss)
         penalty_target = gauss(po.data.einstein().to(DEVICE))
@@ -1163,33 +1161,72 @@ class TestMetamers:
             def penalty(x):
                 return po.loss.mse(gauss(x), penalty_target)
 
-            if to_type == "dtype":
-                # this error message would be different on CPU, but we only test
-                # on GPU
+            if DEVICE.type == "cuda":
                 failure = r"Input type \(torch.cuda.DoubleTensor\)"
-            elif to_type == "device":
-                failure = r"Input type \(torch.FloatTensor\)"
+            elif DEVICE.type == "cpu":
+                failure = r"expected scalar type Double but found Float"
             expectation = pytest.raises(RuntimeError, match=failure)
         if hasattr(model, "scales"):
             met = po.MetamerCTF(curie_img, model, penalty_function=penalty)
         else:
             met = po.Metamer(curie_img, model, penalty_function=penalty)
         met.synthesize(max_iter=5)
-        if to_type == "dtype":
-            met.to(torch.float64)
-            assert met.image.dtype == torch.float64
-            assert met.metamer.dtype == torch.float64
-        # can only run this one if we're on a device with CPU and GPU.
-        elif to_type == "device":
-            met.to("cpu")
+        met.to(torch.float64)
+        assert met.image.dtype == torch.float64
+        assert met.metamer.dtype == torch.float64
+        met.metamer - met.image
+        with expectation:
+            met.synthesize(max_iter=5)
+        met.to(torch.float32)
+
+    @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
+    @pytest.mark.parametrize(
+        "model",
+        [
+            "frontend.OnOff.nograd",
+            "frontend.OnOff.nograd.ctf",
+        ],
+        indirect=True,
+    )
+    @pytest.mark.filterwarnings(
+        "ignore:Validating whether model can work with coarse-to-fine:UserWarning"
+    )
+    @pytest.mark.parametrize("penalty_type", ["func", "Module"])
+    def test_to_module_device(self, curie_img, model, penalty_type):
+        gauss = po.models.Gaussian(31).eval().to(DEVICE)
+        po.remove_grad(gauss)
+        penalty_target = gauss(po.data.einstein().to(DEVICE))
+        if penalty_type == "Module":
+
+            class Penalty(torch.nn.Module):
+                def __init__(self):
+                    super().__init__()
+                    self.model = gauss
+                    self.register_buffer("penalty_target", penalty_target)
+
+                def forward(self, x):
+                    return po.loss.mse(self.model(x), self.penalty_target)
+
+            penalty = Penalty()
+            expectation = does_not_raise()
+        elif penalty_type == "func":
+
+            def penalty(x):
+                return po.loss.mse(gauss(x), penalty_target)
+
+            failure = r"Input type \(torch.FloatTensor\)"
+            expectation = pytest.raises(RuntimeError, match=failure)
+        if hasattr(model, "scales"):
+            met = po.MetamerCTF(curie_img, model, penalty_function=penalty)
+        else:
+            met = po.Metamer(curie_img, model, penalty_function=penalty)
+        met.synthesize(max_iter=5)
+        met.to("cpu")
         met.metamer - met.image
         with expectation:
             met.synthesize(max_iter=5)
         # reset so we don't mess up further tests
-        if to_type == "dtype":
-            met.to(torch.float32)
-        elif to_type == "device":
-            met.to(DEVICE)
+        met.to(DEVICE)
 
     @pytest.mark.skipif(DEVICE.type == "cpu", reason="Only makes sense to test on cuda")
     @pytest.mark.parametrize("loss", ["ps", "groupwise"])

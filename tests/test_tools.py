@@ -996,6 +996,16 @@ class TestOptim:
                 model, einstein_img, reweighting_dict
             )
 
+    @pytest.mark.parametrize(
+        "model",
+        ["PortillaSimoncelli"],
+        indirect=True,
+    )
+    def test_ps_loss_factory_list(self, model, einstein_img):
+        rewt = {"pixel_statistics": [10, 1, 1, 1, 0, 0]}
+        loss = po.loss.portilla_simoncelli_loss_factory(model, einstein_img, rewt)
+        loss(model(einstein_img), model(torch.rand_like(einstein_img)))
+
     @pytest.mark.parametrize("seed", range(3))
     def test_groupwise_l2_factory(self, test_model, seed):
         po.set_seed(seed)
@@ -1022,6 +1032,18 @@ class TestOptim:
             po.loss.groupwise_relative_l2_norm_factory(
                 test_model, img, reweighting_dict
             )
+
+    @pytest.mark.parametrize("val_type", ["scalar", "list", "Tensor"])
+    def test_groupwise_l2_factory_rewt_dict(self, test_model, val_type):
+        img = torch.rand((1, 1, 32, 32), device=DEVICE)
+        if val_type == "scalar":
+            rewt = {"channel_0": 1}
+        elif val_type == "list":
+            rewt = {"channel_0": [2] * 28}
+        elif val_type == "Tensor":
+            rewt = {"channel_0": torch.rand(28, 28)}
+        loss = po.loss.groupwise_relative_l2_norm_factory(test_model, img, rewt)
+        loss(test_model(img), test_model(torch.rand_like(img)))
 
 
 class TestPolarImages:

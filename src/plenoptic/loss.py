@@ -209,7 +209,7 @@ def relative_sse(synth_rep: Tensor, ref_rep: Tensor, **kwargs: Any) -> Tensor:
 def _groupwise_l2_norm_weights(
     model: torch.nn.Module,
     image: Tensor,
-    reweighting_dict: dict[str, Tensor | float] | None = None,
+    reweighting_dict: dict[str, Tensor | float | list[float]] | None = None,
 ) -> dict[str, Tensor]:
     r"""
     Compute groupwise L2 norm, as a tensor for reweighting.
@@ -271,6 +271,10 @@ def _groupwise_l2_norm_weights(
     """
     if reweighting_dict is None:
         reweighting_dict = {}
+    reweighting_dict = {
+        k: torch.as_tensor(v, dtype=image.dtype, device=image.device)
+        for k, v in reweighting_dict.items()
+    }
     weights = {}
     rep = model.convert_to_dict(model(image))
     if not isinstance(rep, OrderedDict):
@@ -295,7 +299,7 @@ def _groupwise_l2_norm_weights(
 def groupwise_relative_l2_norm_factory(
     model: torch.nn.Module,
     image: Tensor,
-    reweighting_dict: dict[str, Tensor | float] | None = None,
+    reweighting_dict: dict[str, Tensor | float | list[float]] | None = None,
 ) -> Callable[[Tensor, Tensor], Tensor]:
     r"""
     Create loss function that computes groupwise relative L2 norm for synthesis.
@@ -440,7 +444,7 @@ def groupwise_relative_l2_norm_factory(
 def portilla_simoncelli_loss_factory(
     model: "PortillaSimoncelli",
     image: Tensor,
-    reweighting_dict: dict[str, Tensor | float] | None = None,
+    reweighting_dict: dict[str, Tensor | float | list[float]] | None = None,
 ) -> Callable[[Tensor, Tensor], Tensor]:
     """
     Create the loss function required for ``PortillaSimoncelli`` metamer synthesis.
@@ -534,9 +538,7 @@ def portilla_simoncelli_loss_factory(
     >>> img2 = torch.rand_like(img)
     >>> model = po.models.PortillaSimoncelli(img.shape[-2:])
     >>> rep = model.convert_to_dict(model(img))
-    >>> pixel_stats = torch.as_tensor([10, 10, 10, 10, 0, 0])
-    >>> pixel_stats = pixel_stats * torch.ones_like(rep["pixel_statistics"])
-    >>> reweighting_dict = {"pixel_statistics": pixel_stats}
+    >>> reweighting_dict = {"pixel_statistics": [10, 10, 10, 10, 0, 0]}
     >>> loss = po.loss.portilla_simoncelli_loss_factory(model, img, reweighting_dict)
     >>> loss(model(img), model(img2))
     tensor(35.1118)
@@ -557,6 +559,10 @@ def portilla_simoncelli_loss_factory(
     """
     if reweighting_dict is None:
         reweighting_dict = {}
+    reweighting_dict = {
+        k: torch.as_tensor(v, dtype=image.dtype, device=image.device)
+        for k, v in reweighting_dict.items()
+    }
     weights = model.convert_to_dict(torch.ones_like(model(image)))
     # do this before adding defaults for pixel_stats and var_highpass_residual
     if extra_keys := set(reweighting_dict.keys()) - set(weights.keys()):
