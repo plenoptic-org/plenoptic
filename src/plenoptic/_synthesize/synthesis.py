@@ -6,6 +6,7 @@ inherit one of these classes, to provide a unified interface.
 """
 
 import abc
+import collections
 import importlib
 import inspect
 import math
@@ -981,6 +982,137 @@ class _OptimizedSynthesis(_Synthesis):
                 if len(step_args - {"self", "epoch"}):
                     # then we do want to pass the loss to scheduler.step
                     self._scheduler_step_arg = True
+
+    @abc.abstractmethod
+    def to(self, *args: Any, attrs: list[str] = [], **kwargs: Any):
+        r"""
+        Move and/or cast the parameters, buffers, and optimizer state.
+
+        Extends :meth:`_Synthesis.to` so that any initialized (or loaded)
+        :attr:`optimizer` stays bound to the moved synthesis tensor(s) and its state
+        tensors are moved and/or cast to match.
+
+        Parameters
+        ----------
+        device : torch.device
+            The desired device of the parameters and buffers in this module.
+        dtype : torch.dtype
+            The desired floating point type of the floating point parameters and
+            buffers in this module.
+        tensor : torch.Tensor
+            Tensor whose dtype and device are the desired dtype and device for
+            all parameters and buffers in this module.
+        """  # numpydoc ignore=PR01,PR02
+        old_tensors = {
+            k: getattr(self, k)
+            for k in attrs
+            if hasattr(self, k) and isinstance(getattr(self, k), torch.Tensor)
+        }
+        super().to(*args, attrs=attrs, **kwargs)
+        param_map = {id(old_t): getattr(self, k) for k, old_t in old_tensors.items()}
+        self._move_optimizer(param_map, *args, **kwargs)
+
+    def _move_optimizer(
+        self,
+        param_map: dict[int, torch.Tensor],
+        *args: Any,
+        **kwargs: Any,
+    ):
+        """
+        Update optimizer parameter references and move its state tensors.
+
+        Parameters
+        ----------
+        param_map
+            Mapping from ``id(old_tensor)`` to the replacement moved tensor for
+            attributes moved by :meth:`_Synthesis.to`.
+        *args
+            Positional arguments passed to :meth:`to`.
+        **kwargs
+            Keyword arguments passed to :meth:`to`.
+        """  # numpydoc ignore=ES01
+        if self._optimizer is None:
+            return
+        device, dtype, non_blocking, memory_format = torch._C._nn._parse_to(
+            *args, **kwargs
+        )
+
+        def move_state(
+            val: object, move_step_device: bool, key: str | None = None
+        ) -> object:
+            # numpydoc ignore=RT01,ES01,PR01,GL08
+            if isinstance(val, torch.Tensor):
+                if key == "step":
+                    if device is not None and (
+                        move_step_device or val.device.type != "cpu"
+                    ):
+                        return val.to(device=device, non_blocking=non_blocking)
+                    return val
+                target_dtype = None
+                if dtype is not None:
+                    if (val.is_floating_point() and dtype.is_floating_point) or (
+                        val.is_complex() and dtype.is_complex
+                    ):
+                        target_dtype = dtype
+                    elif val.is_floating_point() and dtype.is_complex:
+                        target_dtype = torch.empty((), dtype=dtype).real.dtype
+                if memory_format is not None and val.dim() == 4:
+                    return val.to(
+                        device, target_dtype, non_blocking, memory_format=memory_format
+                    )
+                return val.to(device, target_dtype, non_blocking)
+            if isinstance(val, dict):
+                return {k: move_state(v, move_step_device, k) for k, v in val.items()}
+            if isinstance(val, (list, tuple)):
+                return type(val)(move_state(v, move_step_device) for v in val)
+            if isinstance(val, collections.deque):
+                return collections.deque(
+                    (move_state(v, move_step_device) for v in val), maxlen=val.maxlen
+                )
+            return val
+
+        if isinstance(self._optimizer, torch.optim.Optimizer):
+            for group in self._optimizer.param_groups:
+                move_step = bool(
+                    group.get("capturable", False) or group.get("fused", False)
+                )
+                for i, param in enumerate(group["params"]):
+                    if id(param) in param_map:
+                        new_param = param_map[id(param)]
+                        # Mutate in place so cached lists (e.g., LBFGS._params) update.
+                        group["params"][i] = new_param
+                        if param in self._optimizer.state:
+                            self._optimizer.state[new_param] = move_state(
+                                self._optimizer.state.pop(param), move_step
+                            )
+                for k, v in group.items():
+                    if k != "params" and isinstance(v, torch.Tensor):
+                        target_dev = (
+                            device if move_step or v.device.type != "cpu" else None
+                        )
+                        target_dt = (
+                            dtype
+                            if dtype is not None
+                            and v.is_floating_point()
+                            and dtype.is_floating_point
+                            else None
+                        )
+                        if target_dev is not None or target_dt is not None:
+                            group[k] = v.to(
+                                device=target_dev,
+                                dtype=target_dt,
+                                non_blocking=non_blocking,
+                            )
+        elif isinstance(self._optimizer, tuple) and self._optimizer[1]:
+            state_dict = self._optimizer[1]
+            state = state_dict.get("state", {})
+            for group in state_dict.get("param_groups", []):
+                move_step = bool(
+                    group.get("capturable", False) or group.get("fused", False)
+                )
+                for pid in group.get("params", []):
+                    if pid in state:
+                        state[pid] = move_state(state[pid], move_step)
 
     def _convert_iteration(
         self,
