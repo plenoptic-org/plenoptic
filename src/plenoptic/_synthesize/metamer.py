@@ -1003,7 +1003,8 @@ class Metamer(_OptimizedSynthesis):
 
         If :attr:`loss_function` and/or :attr:`penalty_function` have ``to`` methods
         (most likely, that means they are :class:`torch.nn.Module` objects), they will
-        also be moved over.
+        also be moved over. If :attr:`optimizer` has been initialized (or loaded), its
+        parameter references and state tensors will also be updated and moved over.
         """  # numpydoc ignore=PR01,PR02
         attrs = ["_image", "_target_representation", "_metamer", "_saved_metamer"]
         super().to(*args, attrs=attrs, **kwargs)
@@ -2062,7 +2063,8 @@ class MetamerCTF(Metamer):
 
         If :attr:`loss_function` and/or :attr:`penalty_function` have ``to`` methods
         (most likely, that means they are :class:`torch.nn.Module` objects), they will
-        also be moved over.
+        also be moved over. If :attr:`optimizer` has been initialized (or loaded), its
+        parameter references and state tensors will also be updated and moved over.
         """  # numpydoc ignore=PR01,PR02
         super().to(*args, **kwargs)
         # if synthesize has been called at least once and we have not finished moving

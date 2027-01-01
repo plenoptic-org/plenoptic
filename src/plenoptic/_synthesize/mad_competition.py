@@ -1072,6 +1072,8 @@ class MADCompetition(_OptimizedSynthesis):
         If :attr:`optimized_metric`, :attr:`reference_metric`, and/or
         :attr:`penalty_function` have ``to`` methods (most likely, that means
         they are :class:`torch.nn.Module` objects), they will also be moved
+        over. If :attr:`optimizer` has been initialized (or loaded), its
+        parameter references and state tensors will also be updated and moved
         over.
         """  # numpydoc ignore=PR01,PR02
         attrs = ["_initial_image", "_image", "_mad_image", "_saved_mad_image"]

@@ -1072,7 +1072,7 @@ class TestMetamers:
         "ignore:Validating whether model can work with coarse-to-fine:UserWarning",
         "ignore:input_tensor range is:UserWarning",
     )
-    def test_to_midsynth(self, curie_img, model):
+    def test_to_midsynth(self, curie_img, model, tmp_path):
         if hasattr(model, "scales"):
             met = po.MetamerCTF(curie_img, model)
         else:
@@ -1081,13 +1081,28 @@ class TestMetamers:
         assert met.metamer.device.type == "cuda"
         assert met.image.device.type == "cuda"
         met.to("cpu")
+        assert met.optimizer.state[met.metamer]["exp_avg"].device.type == "cpu"
+        # saving after .to("cpu") should leave no CUDA tensors in the checkpoint
+        save_path = tmp_path / "cpu_after_to.pt"
+        met.save(save_path)
+        saved_state = torch.load(save_path)["_optimizer"][1]["state"][0]
+        assert all(
+            v.device.type == "cpu"
+            for v in saved_state.values()
+            if isinstance(v, torch.Tensor)
+        )
         met.synthesize(max_iter=4, store_progress=2)
         assert met.metamer.device.type == "cpu"
         assert met.image.device.type == "cpu"
+        assert (met.pixel_change_norm > 0).all()
+        assert met.optimizer.state[met.metamer]["step"] == 8
         met.to("cuda")
+        assert met.optimizer.state[met.metamer]["exp_avg"].device.type == "cuda"
         met.synthesize(max_iter=4, store_progress=2)
         assert met.metamer.device.type == "cuda"
         assert met.image.device.type == "cuda"
+        assert (met.pixel_change_norm > 0).all()
+        assert met.optimizer.state[met.metamer]["step"] == 12
 
     @pytest.mark.parametrize(
         "model",
@@ -1113,16 +1128,142 @@ class TestMetamers:
             met.to(torch.float64)
             assert met.image.dtype == torch.float64
             assert met.metamer.dtype == torch.float64
+            assert met.optimizer.state[met.metamer]["exp_avg"].dtype == torch.float64
         # can only run this one if we're on a device with CPU and GPU.
         elif to_type == "device" and DEVICE.type != "cpu":
             met.to("cpu")
+            assert met.optimizer.state[met.metamer]["exp_avg"].device.type == "cpu"
         met.metamer - met.image
         met.synthesize(max_iter=5)
+        assert (met.pixel_change_norm > 0).all()
+        assert met.optimizer.state[met.metamer]["step"] == 10
         # reset so we don't mess up further tests
         if to_type == "dtype":
             met.to(torch.float32)
         elif to_type == "device" and DEVICE.type != "cpu":
             met.to(DEVICE)
+
+    @pytest.mark.parametrize(
+        "opt_cls, opt_kwargs",
+        [
+            (torch.optim.SGD, {"lr": 0.1, "momentum": 0.9}),
+            (torch.optim.Adam, {"lr": 0.1, "amsgrad": True}),
+            (
+                torch.optim.LBFGS,
+                {"lr": 0.5, "max_iter": 1, "line_search_fn": "strong_wolfe"},
+            ),
+        ],
+    )
+    def test_to_optimizer_continuation(self, opt_cls, opt_kwargs):
+        if opt_cls is torch.optim.LBFGS:
+            img = torch.zeros(1, 1, 4, 4, device=DEVICE)
+            init = torch.linspace(0.1, 1.0, 16, device=DEVICE).reshape(1, 1, 4, 4)
+            model = po.models.Gaussian(5).eval().to(DEVICE)
+            po.remove_grad(model)
+        else:
+            img = torch.zeros(1, 1, 2, 2, device=DEVICE)
+            init = torch.ones(1, 1, 2, 2, device=DEVICE)
+            model = po.models.Identity().eval().to(DEVICE)
+        met = po.Metamer(img, model, penalty_lambda=0)
+        met.setup(init, optimizer=opt_cls, optimizer_kwargs=opt_kwargs)
+        met.synthesize(1)
+        met.to(torch.float64)
+        assert met.optimizer.param_groups[0]["params"][0] is met.metamer
+        met.synthesize(1)
+        assert (met.pixel_change_norm > 0).all()
+        state = met.optimizer.state[met.metamer]
+        if opt_cls is torch.optim.SGD:
+            # Closed-form momentum SGD on L(x) = mean(x^2), x0=1, lr=0.1, mu=0.9:
+            # g1=0.5, b1=0.5, x1=0.95; g2=0.475, b2=0.925, x2=0.8575.
+            torch.testing.assert_close(
+                met.metamer, torch.full_like(met.metamer, 0.8575), atol=1e-6, rtol=0
+            )
+            assert state["momentum_buffer"].dtype == torch.float64
+            torch.testing.assert_close(
+                state["momentum_buffer"],
+                torch.full_like(met.metamer, 0.925),
+                atol=1e-6,
+                rtol=0,
+            )
+        elif opt_cls is torch.optim.Adam:
+            # Closed-form AMSGrad Adam (betas=(0.9, 0.999), eps=1e-8, lr=0.1).
+            b1, b2, eps, lr = 0.9, 0.999, 1e-8, 0.1
+            m1, v1 = (1 - b1) * 0.5, (1 - b2) * 0.25
+            x1 = 1.0 - lr * (m1 / (1 - b1)) / ((v1 / (1 - b2)) ** 0.5 + eps)
+            g2 = x1 / 2
+            m2, v2 = b1 * m1 + (1 - b1) * g2, b2 * v1 + (1 - b2) * g2**2
+            denom = (max(v1, v2) / (1 - b2**2)) ** 0.5 + eps
+            x2 = x1 - lr * (m2 / (1 - b1**2)) / denom
+            torch.testing.assert_close(
+                met.metamer, torch.full_like(met.metamer, x2), atol=1e-6, rtol=0
+            )
+            assert state["step"] == 2
+            assert state["step"].dtype == torch.float32
+            assert state["exp_avg"].dtype == torch.float64
+        else:
+            assert met.optimizer._params[0] is met.metamer
+            assert state["d"].dtype == torch.float64
+            assert all(t.dtype == torch.float64 for t in state["old_dirs"])
+            assert met.losses[-1] < met.losses[-2]
+
+    def test_to_after_setup_and_load(self, tmp_path):
+        img = torch.zeros(1, 1, 4, 4, device=DEVICE)
+        init = torch.linspace(0.1, 0.9, 16, device=DEVICE).reshape(1, 1, 4, 4)
+        model = po.models.Identity().eval().to(DEVICE)
+
+        # setup() -> to(float64) -> synthesize() matches
+        # to(float64) -> setup() -> synthesize()
+        met = po.Metamer(img, model)
+        met.setup(init)
+        met.to(torch.float64)
+        met.synthesize(3)
+
+        met_ref = po.Metamer(img.to(torch.float64), model)
+        met_ref.setup(init.to(torch.float64))
+        met_ref.synthesize(3)
+        assert (met.pixel_change_norm > 0).all()
+        torch.testing.assert_close(met.metamer, met_ref.metamer)
+
+        # load() -> to(float64) -> synthesize() updates saved state without warning
+        met_f32 = po.Metamer(img, model)
+        met_f32.setup(init)
+        met_f32.synthesize(2)
+        save_path = tmp_path / "met_f32.pt"
+        met_f32.save(save_path)
+        met_loaded = po.Metamer(img, model)
+        met_loaded.load(save_path)
+        met_loaded.to(torch.float64)
+        met_loaded.synthesize(2)
+        assert (met_loaded.pixel_change_norm > 0).all()
+        assert met_loaded.optimizer.state[met_loaded.metamer]["step"] == 4
+        assert (
+            met_loaded.optimizer.state[met_loaded.metamer]["exp_avg"].dtype
+            == torch.float64
+        )
+
+    @pytest.mark.parametrize(
+        "sched_cls, sched_kwargs",
+        [
+            (torch.optim.lr_scheduler.StepLR, {"step_size": 2, "gamma": 0.5}),
+            (
+                torch.optim.lr_scheduler.ReduceLROnPlateau,
+                {"patience": 1, "factor": 0.5, "threshold": 1.0},
+            ),
+        ],
+    )
+    def test_to_scheduler(self, sched_cls, sched_kwargs):
+        img = torch.zeros(1, 1, 4, 4, device=DEVICE)
+        init = torch.full((1, 1, 4, 4), 0.5, device=DEVICE)
+        model = po.models.Identity().eval().to(DEVICE)
+        met = po.Metamer(img, model)
+        met.setup(init, scheduler=sched_cls, scheduler_kwargs=sched_kwargs)
+        met.synthesize(2)
+        lr_before = met.optimizer.param_groups[0]["lr"]
+        met.to(torch.float64)
+        assert met.scheduler.optimizer is met.optimizer
+        met.synthesize(3)
+        assert (met.pixel_change_norm > 0).all()
+        assert met.optimizer.param_groups[0]["lr"] < lr_before
 
     @pytest.mark.parametrize(
         "model",

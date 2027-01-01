@@ -824,14 +824,71 @@ class TestMAD:
             assert mad.initial_image.dtype == torch.float64
             assert mad.image.dtype == torch.float64
             assert mad.mad_image.dtype == torch.float64
+            assert mad.optimizer.state[mad.mad_image]["exp_avg"].dtype == torch.float64
         # can only run this one if we're on a device with CPU and GPU.
         elif to_type == "device" and DEVICE.type != "cpu":
             mad.to("cpu")
+            assert mad.optimizer.state[mad.mad_image]["exp_avg"].device.type == "cpu"
         # initial_image doesn't get used anywhere after init, so check it like
         # this
         mad.initial_image - mad.image
         mad.mad_image - mad.image
         mad.synthesize(max_iter=5)
+        assert (mad.pixel_change_norm > 0).all()
+        assert mad.optimizer.state[mad.mad_image]["step"] == 10
+
+    def test_to_optimizer_and_scheduler(self, tmp_path):
+        img = torch.full((1, 1, 8, 8), 0.5, device=DEVICE)
+        mad = po.MADCompetition(
+            img,
+            po.metric.mse,
+            po.loss.l2_norm,
+            "min",
+            metric_tradeoff_lambda=1,
+        )
+        mad.setup(
+            initial_noise=0.1,
+            optimizer=torch.optim.SGD,
+            optimizer_kwargs={"lr": 0.05, "momentum": 0.9},
+            scheduler=torch.optim.lr_scheduler.StepLR,
+            scheduler_kwargs={"step_size": 2, "gamma": 0.5},
+        )
+        mad.to(torch.float64)
+        assert mad.optimizer.param_groups[0]["params"][0] is mad.mad_image
+        mad.synthesize(2)
+        lr_before = mad.optimizer.param_groups[0]["lr"]
+        mad.to(torch.float32)
+        assert (
+            mad.optimizer.state[mad.mad_image]["momentum_buffer"].dtype == torch.float32
+        )
+        assert mad.scheduler.optimizer is mad.optimizer
+        mad.synthesize(3)
+        assert (mad.pixel_change_norm > 0).all()
+        assert mad.optimizer.param_groups[0]["lr"] < lr_before
+
+        # load -> to -> synthesize without warnings
+        save_path = tmp_path / "mad_f32.pt"
+        mad.save(save_path)
+        mad_loaded = po.MADCompetition(
+            img,
+            po.metric.mse,
+            po.loss.l2_norm,
+            "min",
+            metric_tradeoff_lambda=1,
+        )
+        with pytest.warns(UserWarning, match="You will need to call setup"):
+            mad_loaded.load(save_path)
+        mad_loaded.to(torch.float64)
+        mad_loaded.setup(
+            optimizer=torch.optim.SGD,
+            scheduler=torch.optim.lr_scheduler.StepLR,
+        )
+        mad_loaded.synthesize(2)
+        assert (mad_loaded.pixel_change_norm > 0).all()
+        assert (
+            mad_loaded.optimizer.state[mad_loaded.mad_image]["momentum_buffer"].dtype
+            == torch.float64
+        )
 
     @pytest.mark.parametrize("metric", [po.metric.mse, ModuleMetric, NonModuleMetric])
     @pytest.mark.parametrize("penalty_type", ["func", "Module"])
@@ -974,13 +1031,19 @@ class TestMAD:
         assert mad.image.device.type == "cuda"
         assert mad.mad_image.device.type == "cuda"
         mad.to("cpu")
+        assert mad.optimizer.state[mad.mad_image]["exp_avg"].device.type == "cpu"
         mad.synthesize(max_iter=4, store_progress=2)
         assert mad.image.device.type == "cpu"
         assert mad.mad_image.device.type == "cpu"
+        assert (mad.pixel_change_norm > 0).all()
+        assert mad.optimizer.state[mad.mad_image]["step"] == 8
         mad.to("cuda")
+        assert mad.optimizer.state[mad.mad_image]["exp_avg"].device.type == "cuda"
         mad.synthesize(max_iter=4, store_progress=2)
         assert mad.image.device.type == "cuda"
         assert mad.mad_image.device.type == "cuda"
+        assert (mad.pixel_change_norm > 0).all()
+        assert mad.optimizer.state[mad.mad_image]["step"] == 12
 
     # MAD can accept multiple images on the batch dimension, but the metrics
     # must return a single number. This means, effectively, that we can do
